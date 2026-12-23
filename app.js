@@ -1498,5 +1498,11 @@
     document.body.removeChild(ta);
   }
 
+  /* A fresh landing always opens Home. Check water is an action
+     inside Home, not the landing screen. In session navigation
+     after this still uses the hash normally. */
+  if (location.hash && location.hash !== "#home") {
+    history.replaceState(null, "", location.pathname + location.search + "#home");
+  }
   route();
 })();

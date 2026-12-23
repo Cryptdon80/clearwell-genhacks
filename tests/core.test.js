@@ -392,3 +392,11 @@ test("optional Google sign in never gates the demo", () => {
   assert.match(config, /CLEARWELL_FIREBASE_CONFIG = null/);
   assert.match(config, /clearwell-genhacks\.vercel\.app/);
 });
+
+test("fresh landing opens Home, not Check water", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  assert.match(app, /fresh landing always opens Home/);
+  assert.match(app, /history\.replaceState\(null, "", location\.pathname \+ location\.search \+ "#home"\)/);
+});
