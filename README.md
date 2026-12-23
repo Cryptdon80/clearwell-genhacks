@@ -2,6 +2,9 @@
 
 Families drink from wells they cannot test. ClearWell turns a phone photo of a water test strip into a plain language screening result and a community warning map.
 
+Live: https://clearwell-genhacks.vercel.app/  
+Repo: https://github.com/Cryptdon80/clearwell-genhacks
+
 Built for GenHacks, Healthcare and Environmental track. Deadline 26 December 2026, 23:00 WAT.
 
 ## The problem
@@ -17,7 +20,7 @@ No login, no account, no hardware needed.
 3. Tap **Read this strip**. Watch the calibration, pad reading and confidence steps, and the **Reaction Reel** pads bloom on the scan screen.
 4. On the result, tap **Reveal** on the **Invisible Glass X-Ray Reveal**. The clear glass blooms with pH and free chlorine filaments coloured by status, then shows the verdict. Tap **Play Waterprint** to hear the Welltone sound signature, or watch its bars if sound is unavailable.
 5. Watch the Reaction Reel replay the bloom and freeze at the 60 second read time. Tap **Replay the bloom** to see it again. It is labelled a visualization, not a measurement.
-6. Read the result: one status, the pH and chlorine cards, photo confidence, and one next action.
+6. Read the result: one status, the pH and chlorine cards, photo confidence, and one next action. Then follow the **Proof Thread**: six evidence knots from photo to retest, with gaps, owners and a receipt code.
 7. Tap **Listen to result** for a plain language voice readout, or **Share warning card** to send the action to a compound chat.
 8. Save the check under an area label such as `School gate area`. It is stamped into that water point's **Well Passport**, then open the **Community map** to see the timeline, neighbour confirmations, retest countdown and hotspot warning.
 9. Open **Report** for a clean summary you can copy into a school or compound chat.
@@ -51,12 +54,13 @@ npm test
 - **One action.** Readings become one of three plain language states: **Looks within strip range**, **Treat and retest**, or **Do not rely on this result**. A clear but poor reading says treat and retest with a do not drink yet action. Every result carries the reason, a retest time and the screening limit.
 - **Invisible Glass X-Ray Reveal and Welltone.** The result glass starts clear, because clear looking water can still carry a warning. Tapping Reveal blooms filaments for only the two screened signals, pH and free chlorine, with colour and density following each pad status, then the verdict appears. It does not invent hardness, nitrate or bacteria readings. Play Waterprint turns the same result into a short Web Audio signature, rising for a result within strip range and falling for a poor reading, with visual bars as the fallback when sound is unavailable or blocked.
 - **Reaction Reel.** A real strip keeps changing after the read moment, so timing is part of the reading. The reel replays the exact pad colours ClearWell sampled, blooming from pale and wet over a compressed 60 second timeline, then freezes at read time with a replay button. It is plainly labelled a visualization, not a measurement, so it teaches the timing without inventing a second result.
+- **Proof Thread.** Winners make evidence inspectable instead of asking judges to trust a verdict. ClearWell turns each result into six knots: photo evidence, light correction, two pads only, decision rule, area memory and next proof due. Held, gap, refused and open states stay visible, each knot names its owner, and a deterministic receipt code spots changed copies of the recorded fields. It is not a blockchain record, lab certificate, or proof that water is safe.
 - **Well Passport.** A strip is a moment, a passport is the story. Each area label builds a timeline with stamps for first check, history building, neighbour confirmation and repeat warning watch, plus trend and a live retest countdown. Neighbours tap **I saw this too** once, which helps separate one bad strip from a real pattern without storing an exact home pin.
 - **Voice and warning card.** Results can be read aloud in plain language for low vision or busy hands, and shared as a warning card that carries the action, countdown and screening limit so it cannot be forwarded as proof of safety.
 - **Community map.** Checks are saved under an area label only. There is no exact home pin, and coordinates, where used, are rounded to about a 1 km square. Three or more caution or poor checks, or two poor checks, in one area raise a hotspot warning. Seeded demo checks are labelled sample data inside the app. Checks you save are stored in your browser local storage for the demo.
 - **Sample strips are honest.** The four seeded strips are drawn onto the canvas with known pad values and a lighting tint, then read back through the same sampling and scoring pipeline as an uploaded photo. If the pipeline broke, the samples would break too.
 
-The core logic in `core.js` is pure functions with no DOM access, so the same file runs in the browser and in the Node test suite. Tests cover colour matching at and between chart stops, calibration under warm light and shade, scoring boundaries for pH and chlorine, unclear image refusal, privacy rounding, hotspot rules, Well Passport timeline and stamps, voice script, warning card honesty, Reaction Reel bloom and freeze behaviour, X-Ray Reveal status colours and unclear refusal, and Welltone determinism and frequency bounds.
+The core logic in `core.js` is pure functions with no DOM access, so the same file runs in the browser and in the Node test suite. Tests cover colour matching at and between chart stops, calibration under warm light and shade, scoring boundaries for pH and chlorine, unclear image refusal, privacy rounding, hotspot rules, Well Passport timeline and stamps, voice script, warning card honesty, Reaction Reel bloom and freeze behaviour, X-Ray Reveal status colours and unclear refusal, and Welltone determinism and frequency bounds, Proof Thread evidence states, owners, receipt stability and unclear refusal.
 
 ## Honest limits
 

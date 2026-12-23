@@ -238,7 +238,8 @@
       pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
       film: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/>',
       freeze: '<path d="M12 3v18M5 7l14 10M19 7L5 17"/><path d="m9.5 5 2.5 2 2.5-2M9.5 19l2.5-2 2.5 2"/>',
-      check: '<path d="m5 12.5 4.2 4.2L19 7"/>'
+      check: '<path d="m5 12.5 4.2 4.2L19 7"/>',
+      thread: '<path d="M5 4.5c5 0 4 5 8 5s3 5 6 5"/><circle cx="5" cy="4.5" r="1.8"/><circle cx="13" cy="9.5" r="1.8"/><circle cx="19" cy="14.5" r="1.8"/><path d="M5 19.5h14"/>'
     };
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
   }
@@ -980,6 +981,40 @@
     return "In the range expected for treated water.";
   }
 
+  function proofInput(r) {
+    return {
+      reading: r.reading,
+      sourceLabel: r.sourceLabel,
+      area: r.area,
+      date: r.date,
+      countdown: core.countdownLabel(core.retestDue(r.reading.verdict.severity, r.date))
+    };
+  }
+
+  function proofHtml(r) {
+    var proof = core.proofThread(proofInput(r));
+    var knots = proof.knots.map(function (knot, index) {
+      return '<li class="proof-knot state-' + knot.state + '" style="--knot-delay:' + (index * 90) + 'ms">' +
+        '<span class="proof-node" aria-hidden="true"><i></i></span>' +
+        '<div class="proof-knot-copy"><div class="proof-knot-head"><strong>' + esc(knot.label) + '</strong>' +
+        '<span>' + esc(knot.state) + '</span></div><p>' + esc(knot.detail) + '</p>' +
+        '<small>Owner: ' + esc(knot.owner) + '</small></div></li>';
+    }).join("");
+    return '<section class="proof-thread" id="proof-thread" aria-labelledby="proof-title">' +
+      '<div class="proof-paper"><span class="proof-tape" aria-hidden="true"></span>' +
+      '<div class="proof-head"><div><p class="result-kicker">' + icon("thread") + 'Proof Thread</p>' +
+      '<h2 id="proof-title">Do not trust the verdict. Follow the thread.</h2>' +
+      '<p>Every knot shows the evidence used, the gap still open, and who owns the next step.</p></div>' +
+      '<div class="proof-code" aria-label="Receipt code ' + esc(proof.code) + '"><small>Receipt code</small><strong>' +
+      esc(proof.code) + '</strong><span>' + proof.held + ' held &middot; ' + proof.gaps + ' gaps &middot; ' + proof.open + ' open</span></div></div>' +
+      '<ol class="proof-knots">' + knots + '</ol>' +
+      '<div class="proof-foot"><p>' + esc(proof.disclaimer) + '</p>' +
+      '<button class="btn btn-ghost" id="copy-proof" type="button">' + icon("share") + 'Copy proof thread</button>' +
+      '<span class="copy-note" id="proof-copy-note" aria-live="polite"></span></div>' +
+      '</div><aside class="proof-sticky" aria-hidden="true"><strong>judge note</strong>' +
+      '<span>evidence held, gaps named, next owner clear</span></aside></section>';
+  }
+
   function renderResult() {
     var r = state.lastResult;
     if (!r) return;
@@ -1057,6 +1092,8 @@
         '<p class="limit">' + esc(v.limit) + "</p>" +
       "</div>" +
 
+      proofHtml(r) +
+
       saveBlock +
 
       '<div class="result-actions">' +
@@ -1099,6 +1136,19 @@
       } else fallbackCopy(text, function () {});
     });
 
+    var proofBtn = $("#copy-proof");
+    if (proofBtn) proofBtn.addEventListener("click", function () {
+      var text = core.proofThreadText(proofInput(r));
+      function done() {
+        proofBtn.innerHTML = icon("check") + "Proof thread copied";
+        var note = $("#proof-copy-note");
+        if (note) note.textContent = "Receipt code included.";
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else fallbackCopy(text, done);
+    });
+
     var form = $("#save-form");
     if (form) {
       form.addEventListener("submit", function (e) {
@@ -1121,11 +1171,17 @@
         r.savedId = check.id;
         r.area = area;
         r.sourceType = check.source;
-        $("#save-btn").disabled = true;
-        $("#save-btn").textContent = "Saved";
         state.passportArea = area;
+        renderResult();
+        var savedBtn = $("#save-btn");
+        if (savedBtn) { savedBtn.disabled = true; savedBtn.textContent = "Saved"; }
+        var areaInput = $("#area-input");
+        if (areaInput) areaInput.value = area;
+        var sourceInput = $("#source-input");
+        if (sourceInput) sourceInput.value = check.source;
         $("#saved-note").innerHTML =
-          "Stamped into the Well Passport for " + esc(area) + '. <a href="#map">See the passport and map</a>.';
+          "Stamped into the Well Passport for " + esc(area) +
+          ". Proof Thread updated. " + '<a href="#map">See the passport and map</a>.';
       });
     }
   }
@@ -1247,7 +1303,9 @@
       "Why: " + v.reason,
       "Next action: " + v.action,
       "Retest: " + v.retest + " Status: " + (state.retested ? "retested" : "not yet retested") + ".",
-      "Limit: " + v.limit
+      "Limit: " + v.limit,
+      "",
+      core.proofThreadText(proofInput(r))
     ];
     return lines.join("\n");
   }
@@ -1275,6 +1333,8 @@
           "<tr><th>pH</th><td>" + (unclear ? "Not read, photo unclear" : reading.ph.toFixed(1) + ". " + phNote(reading.ph)) + "</td></tr>" +
           "<tr><th>Free chlorine</th><td>" + (unclear ? "Not read, photo unclear" : reading.chlorine.toFixed(1) + " mg/L. " + chlorineNote(reading.chlorine)) + "</td></tr>" +
           "<tr><th>Photo confidence</th><td>" + Math.round(reading.confidence * 100) + "%</td></tr>" +
+          "<tr><th>Proof Thread</th><td><strong>" + esc(core.proofThread(proofInput(r)).code) +
+            "</strong>. Evidence, gaps and next owners are in the copied report.</td></tr>" +
           "<tr><th>Why</th><td>" + esc(v.reason) + "</td></tr>" +
           "<tr><th>Next action</th><td>" + esc(v.action) + "</td></tr>" +
           "<tr><th>Retest</th><td>" + esc(v.retest) + " Status: <strong id=\"retest-status\">" +

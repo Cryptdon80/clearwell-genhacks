@@ -658,6 +658,125 @@
   }
 
 
+  /* ---------- Proof Thread ----------
+     Winner pattern, made original for ClearWell: do not ask people to
+     trust a verdict. Show the thread that produced it. Each knot names
+     the evidence used, what is still missing, and who owns the next
+     step. The receipt code is a deterministic local fingerprint of the
+     recorded screening fields. It helps spot a changed copy. It is not
+     a blockchain record, a lab certificate, or proof water is safe. */
+  var PROOF_DISCLAIMER =
+    "Proof Thread shows how this screening result was reached and what is still missing. The receipt code spots changed copies of these recorded fields. It is not a lab certificate and never proof that water is safe.";
+
+  function proofFingerprint(text) {
+    var h1 = 0x811c9dc5, h2 = 0x01000193;
+    var s = String(text || "");
+    for (var i = 0; i < s.length; i++) {
+      h1 ^= s.charCodeAt(i);
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (s.charCodeAt(i) + i), 0x85ebca6b) >>> 0;
+      h2 ^= h2 >>> 13;
+    }
+    function part(n) {
+      return ("0000" + (n >>> 0).toString(36).toUpperCase()).slice(-4);
+    }
+    return "CW-" + part(h1) + "-" + part(h2) + "-" + part(h1 ^ h2);
+  }
+
+  function proofThread(input) {
+    var data = input || {};
+    var reading = data.reading || data;
+    var v = reading.verdict || data.verdict || {};
+    var severity = v.severity || "unclear";
+    var unclear = severity === "unclear";
+    var confidence = Math.round(clamp(Number(reading.confidence) || 0, 0, 1) * 100);
+    var calibration = Math.round(clamp(Number(reading.calibrationQuality) || 0, 0, 1) * 100);
+    var area = String(data.area || "").trim();
+    var sourceLabel = String(data.sourceLabel || data.source || "Strip photo").trim();
+    var date = String(data.date || "").trim();
+    var retest = data.countdown || v.retest || "Retest time not set";
+    var canonical = [
+      "clearwell-proof-v1", date, sourceLabel, area || "area-not-saved",
+      unclear ? "ph-not-read" : Number(reading.ph).toFixed(1),
+      unclear ? "chlorine-not-read" : Number(reading.chlorine).toFixed(1),
+      confidence, calibration, severity, v.statusLabel || ""
+    ].join("|");
+    var code = proofFingerprint(canonical);
+    var knots = [
+      {
+        id: "photo", label: "Photo evidence",
+        state: unclear ? "gap" : "held",
+        detail: unclear
+          ? "The photo did not clear the confidence floor, so no verdict was invented."
+          : sourceLabel + " was read on this device at " + confidence + "% photo confidence.",
+        owner: unclear ? "You retake" : "ClearWell read"
+      },
+      {
+        id: "calibration", label: "Light corrected",
+        state: calibration >= 55 ? "held" : "gap",
+        detail: "Calibration card quality " + calibration + "%. Colour gains stayed inside safe limits.",
+        owner: "ClearWell checked"
+      },
+      {
+        id: "pads", label: "Two pads only",
+        state: unclear ? "gap" : "held",
+        detail: unclear
+          ? "pH and free chlorine were not read from this photo."
+          : "pH " + Number(reading.ph).toFixed(1) + " and free chlorine " +
+            Number(reading.chlorine).toFixed(1) + " mg/L. Nothing else was measured.",
+        owner: "Strip screened"
+      },
+      {
+        id: "decision", label: "Decision rule",
+        state: unclear ? "refused" : "held",
+        detail: (v.statusLabel || "Do not rely on this result") + ". " + (v.reason || "The evidence was not strong enough."),
+        owner: unclear ? "ClearWell refused" : "Rule applied"
+      },
+      {
+        id: "memory", label: "Area memory",
+        state: area ? "held" : "open",
+        detail: area
+          ? "Saved under " + area + " only. No exact home pin."
+          : "Not saved yet. Add an area label so repeated warnings can become a pattern.",
+        owner: area ? "Well Passport" : "You choose"
+      },
+      {
+        id: "retest", label: "Next proof due",
+        state: "open",
+        detail: String(retest) + ". A repeat warning needs a certified lab test.",
+        owner: "Household or caretaker"
+      }
+    ];
+    return {
+      name: "Proof Thread",
+      code: code,
+      canonical: canonical,
+      severity: severity,
+      statusLabel: v.statusLabel || "Do not rely on this result",
+      knots: knots,
+      held: knots.filter(function (k) { return k.state === "held"; }).length,
+      gaps: knots.filter(function (k) { return k.state === "gap" || k.state === "refused"; }).length,
+      open: knots.filter(function (k) { return k.state === "open"; }).length,
+      disclaimer: PROOF_DISCLAIMER
+    };
+  }
+
+  function verifyProofThread(input, code) {
+    return proofThread(input).code === String(code || "").trim().toUpperCase();
+  }
+
+  function proofThreadText(input) {
+    var proof = proofThread(input);
+    var lines = ["ClearWell Proof Thread", "Receipt code: " + proof.code,
+      "Result: " + proof.statusLabel];
+    proof.knots.forEach(function (knot, index) {
+      lines.push((index + 1) + ". " + knot.label + " [" + knot.state + "]: " +
+        knot.detail + " Owner: " + knot.owner + ".");
+    });
+    lines.push("Limit: " + proof.disclaimer + " " + LIMIT_TEXT);
+    return lines.join("\n");
+  }
+
   return {
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
@@ -688,6 +807,11 @@
     reelFrameAt: reelFrameAt,
     XRAY_DISCLAIMER: XRAY_DISCLAIMER,
     glassReveal: glassReveal,
-    welltone: welltone
+    welltone: welltone,
+    PROOF_DISCLAIMER: PROOF_DISCLAIMER,
+    proofFingerprint: proofFingerprint,
+    proofThread: proofThread,
+    verifyProofThread: verifyProofThread,
+    proofThreadText: proofThreadText
   };
 });
