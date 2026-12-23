@@ -265,7 +265,8 @@
       focus: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3.2"/>',
       lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.4"/>',
       timer: '<path d="M10 2.8h4M12 2.8v3.2"/><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.8v3.7l2.6 1.8"/>',
-      matrix: '<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="2"/><path d="M3.8 9.3h16.4M3.8 14.8h16.4M9.3 3.8v16.4M14.8 3.8v16.4"/>'
+      matrix: '<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="2"/><path d="M3.8 9.3h16.4M3.8 14.8h16.4M9.3 3.8v16.4M14.8 3.8v16.4"/>',
+      ruler: '<rect x="3" y="9" width="18" height="6" rx="1.2"/><path d="M7 9v3M11 9v3.8M15 9v3M19 9v3.8"/>'
     };
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
   }
@@ -603,6 +604,9 @@
     var kinetics = core.kineticsSpec();
     var pipeline = core.pipelineSpec();
     var gate = core.inputQualitySpec();
+    var cardGateSpec = core.cardQualitySpec();
+    var sensor = core.sensorVarianceBenchmark();
+    var so = sensor.overall;
     var o = spec.resultsSnapshot.overall;
     var illuminantRows = spec.generation.illuminants.map(function (item) {
       return "<tr><th scope=\"row\">" + esc(item.label) + "</th><td>" + esc(item.id) +
@@ -639,6 +643,59 @@
       specList([spec.reading.pipeline, spec.reading.warningDefinition, spec.reading.refusals,
         spec.reading.deltaE, spec.reading.mae, spec.resultsSnapshot.note]) +
       '<h3>What this benchmark does not test</h3>' + specList(spec.doesNotTest) +
+      '</section>' +
+
+      '<section class="spec-card sensor-variance" aria-labelledby="sensor-variance-title">' +
+      '<p class="eyebrow">' + esc(sensor.version) + ' &middot; SYNTHETIC &middot; pipeline ' + esc(pipeline.version) + '</p>' +
+      '<h2 id="sensor-variance-title">SYNTHETIC sensor variance benchmark</h2>' +
+      '<p class="spec-alert"><strong>SYNTHETIC. Not field accuracy. No real phone was tested.</strong> ' + esc(sensor.label) + '</p>' +
+      '<div class="benchmark-cards" aria-label="Synthetic sensor variance summary">' +
+      '<article><strong>' + so.cases + '</strong><span>synthetic cases: 5 simulated archetypes x 4 generated lighting x 25 truth pairs x 4 noise replicates. ' + so.accepted + ' accepted, ' + so.refused + ' refused and counted separately</span></article>' +
+      '<article><strong>pH MAE ' + so.ph.mae.toFixed(3) + '</strong><span>bias ' + so.ph.bias.toFixed(3) + ', error variance ' + so.ph.variance.toFixed(4) + ', SD ' + so.ph.sd.toFixed(3) + ', accepted synthetic cases only</span></article>' +
+      '<article><strong>Chlorine MAE ' + so.chlorine.mae.toFixed(3) + ' mg/L</strong><span>bias ' + so.chlorine.bias.toFixed(3) + ' mg/L, error variance ' + so.chlorine.variance.toFixed(4) + ', SD ' + so.chlorine.sd.toFixed(3) + ' mg/L, accepted synthetic cases only</span></article>' +
+      '<article><strong>Inter device SD ' + sensor.interDeviceSpread.phMeanSd.toFixed(3) + ' pH</strong><span>' + sensor.interDeviceSpread.chlorineMeanSdMgL.toFixed(3) + ' mg/L chlorine across simulated archetypes for the same truth and lighting, ' + sensor.interDeviceSpread.groups + ' groups. Synthetic movement, not real phone agreement</span></article></div>' +
+      '<h3>MAE by simulated archetype (chart, with table below)</h3>' +
+      '<div class="sensor-chart" role="img" aria-label="Bar chart of synthetic pH and free chlorine mean absolute error by simulated phone archetype. Exact values are in the table below. SYNTHETIC, not field accuracy.">' +
+      sensor.devices.map(function (device) {
+        var maxPh = Math.max.apply(null, sensor.devices.map(function (d) { return d.ph.mae; }));
+        var maxCl = Math.max.apply(null, sensor.devices.map(function (d) { return d.chlorine.mae; }));
+        return '<div class="sensor-chart-row"><span class="sensor-chart-label">' + esc(device.label.replace(" archetype", "")) + '</span>' +
+          '<span class="sensor-bars">' +
+          '<span class="sensor-bar-row"><i>pH ' + device.ph.mae.toFixed(3) + '</i><span class="sensor-track"><span class="sensor-bar sensor-bar-ph" style="width:' + Math.max(3, device.ph.mae / maxPh * 100) + '%"></span></span></span>' +
+          '<span class="sensor-bar-row"><i>Chlorine ' + device.chlorine.mae.toFixed(3) + ' mg/L</i><span class="sensor-track"><span class="sensor-bar sensor-bar-cl" style="width:' + Math.max(3, device.chlorine.mae / maxCl * 100) + '%"></span></span></span>' +
+          '</span></div>';
+      }).join("") +
+      '<p class="sensor-chart-note">Bars are scaled within each parameter. Longer means larger simulated error for that archetype parameter set. This is not a ranking of real phones.</p></div>' +
+      '<div class="benchmark-table-wrap"><table class="benchmark-table sensor-table">' +
+      '<caption>SYNTHETIC sensor variance by simulated archetype. Accepted cases only for MAE, bias and variance. Not field accuracy.</caption>' +
+      '<thead><tr><th scope="col">Simulated archetype</th><th scope="col">Cases</th><th scope="col">pH MAE / bias / variance</th><th scope="col">Chlorine MAE / bias / variance mg/L</th><th scope="col">Warning confusion</th></tr></thead><tbody>' +
+      sensor.devices.map(function (device) {
+        var c = device.confusion;
+        return '<tr><th scope="row">' + esc(device.label) + '<br><small>gamma ' + device.parameters.gamma +
+          ', saturation ' + device.parameters.saturation + ', noise sigma ' + device.parameters.noiseSigma +
+          ', auto white balance ' + device.parameters.autoWhiteBalance + '</small></th>' +
+          '<td>' + device.accepted + ' accepted, ' + device.refused + ' refused</td>' +
+          '<td>' + device.ph.mae.toFixed(3) + ' / ' + device.ph.bias.toFixed(3) + ' / ' + device.ph.variance.toFixed(4) + '</td>' +
+          '<td>' + device.chlorine.mae.toFixed(3) + ' / ' + device.chlorine.bias.toFixed(3) + ' / ' + device.chlorine.variance.toFixed(4) + '</td>' +
+          '<td>TP ' + c.tp + ', FP ' + c.fp + ', TN ' + c.tn + ', FN ' + c.fn + '</td></tr>';
+      }).join("") +
+      '</tbody></table></div>' +
+      '<div class="benchmark-table-wrap"><table class="benchmark-table sensor-table">' +
+      '<caption>SYNTHETIC sensor variance by generated lighting, all simulated archetypes pooled. Not field accuracy.</caption>' +
+      '<thead><tr><th scope="col">Generated lighting</th><th scope="col">Cases</th><th scope="col">pH MAE / variance</th><th scope="col">Chlorine MAE / variance mg/L</th></tr></thead><tbody>' +
+      sensor.lighting.map(function (light) {
+        return '<tr><th scope="row">' + esc(light.label) + '<br><small>tint ' + light.tint.join(", ") + '</small></th>' +
+          '<td>' + light.accepted + ' accepted, ' + light.refused + ' refused</td>' +
+          '<td>' + light.ph.mae.toFixed(3) + ' / ' + light.ph.variance.toFixed(4) + '</td>' +
+          '<td>' + light.chlorine.mae.toFixed(3) + ' / ' + light.chlorine.variance.toFixed(4) + '</td></tr>';
+      }).join("") +
+      '</tbody></table></div>' +
+      '<h3>Method</h3>' + specList([sensor.method, sensor.statistics,
+        "Grid: pH " + sensor.grid.ph.join(", ") + ". Free chlorine mg/L " + sensor.grid.chlorineMgL.join(", ") + ". Replicates per cell: " + sensor.grid.replicates + ".",
+        "Seed formula: " + sensor.seedFormula,
+        sensor.interDeviceSpread.note]) +
+      '<h3>What this benchmark does not test</h3>' + specList(sensor.doesNotTest) +
+      '<p class="spec-alert"><strong>Claim gate.</strong> ' + esc(sensor.claimGate) + '</p>' +
       '</section>' +
 
       '<section class="spec-card" aria-labelledby="physical-protocol-title">' +
@@ -716,11 +773,20 @@
 
       '<section class="spec-card" aria-labelledby="pipeline-custody-title">' +
       '<p class="eyebrow">' + esc(pipeline.version) + '</p>' +
-      '<h2 id="pipeline-custody-title">Input quality gate, pipeline and image custody</h2>' +
+      '<h2 id="pipeline-custody-title">Printed card gate, input quality gate, pipeline and image custody</h2>' +
       '<p>' + esc(pipeline.note) + '</p>' +
       '<h3>Pipeline stages</h3>' + specList(pipeline.stages.map(function (stage) {
         return stage.id + ": " + stage.version;
       })) +
+      '<h3>Printed card quality gate ' + esc(cardGateSpec.version) + '</h3>' +
+      specList([
+        "Checks before pads are trusted: card present, four corner markers dark in their boxes, white and grey white balance patches ordering correctly, and five scale segments alternating.",
+        cardGateSpec.printedCard.cornerMarkers + " " + cardGateSpec.printedCard.whiteBalancePatches,
+        cardGateSpec.printedCard.scaleBar,
+        cardGateSpec.result,
+        cardGateSpec.honesty,
+        "Sample strips are simulated. Their card checks run on drawn pixels and are labelled simulated, never a printed card."
+      ]) +
       '<h3>Input quality gate ' + esc(gate.version) + '</h3>' +
       specList([
         "Checks: exposure, glare, tilt or shadow gradient, and blur or uneven pads, from the sampled region pixels.",
@@ -929,17 +995,29 @@
     var labels = { white: "White square", black: "Black square", ph: "pH pad", chlorine: "Chlorine pad" };
     var overlay = $("#overlay");
     overlay.innerHTML = "";
-    Object.keys(core.REGIONS).forEach(function (key) {
-      var r = core.REGIONS[key];
+    function box(r, className, label) {
       var div = document.createElement("div");
-      div.className = "region";
+      div.className = className;
       div.style.left = (r.x * 100) + "%";
       div.style.top = (r.y * 100) + "%";
       div.style.width = (r.w * 100) + "%";
       div.style.height = (r.h * 100) + "%";
-      div.innerHTML = "<span>" + labels[key] + "</span>";
+      if (label) div.innerHTML = "<span>" + label + "</span>";
       overlay.appendChild(div);
+    }
+    Object.keys(core.REGIONS).forEach(function (key) {
+      box(core.REGIONS[key], "region", labels[key]);
     });
+    /* Printed card gate boxes: corner markers, grey patch, scale bar.
+       The code samples exactly these boxes. */
+    core.CARD_REGIONS.markers.forEach(function (marker) {
+      box(marker, "region region-marker", "");
+    });
+    box(core.CARD_REGIONS.grey, "region region-card", "Grey patch");
+    var segs = core.CARD_REGIONS.scaleSegments;
+    box({ x: segs[0].x, y: segs[0].y,
+      w: segs[segs.length - 1].x + segs[segs.length - 1].w - segs[0].x,
+      h: segs[0].h }, "region region-card", "Scale bar");
   }
   buildOverlay();
 
@@ -980,7 +1058,7 @@
     ctx.fill();
     ctx.fillStyle = rgbCss(tinted([6, 63, 58], tint));
     ctx.font = "700 21px sans-serif";
-    ctx.fillText("ClearWell card", W * 0.695, H * 0.475);
+    ctx.fillText("Simulated card", W * 0.695, H * 0.475);
 
     var wr = core.REGIONS.white, br = core.REGIONS.black;
     ctx.fillStyle = rgbCss(tinted([245, 245, 245], tint));
@@ -988,6 +1066,24 @@
     roundRect(W * wr.x, H * wr.y, W * wr.w, H * wr.h, 8); ctx.fill(); ctx.stroke();
     ctx.fillStyle = rgbCss(tinted([35, 35, 35], tint));
     roundRect(W * br.x, H * br.y, W * br.w, H * br.h, 8); ctx.fill();
+
+    /* Simulated printed card features, drawn so the card gate checks
+       the same boxes as an uploaded photo. Labelled simulated in the
+       gate panel, never presented as a real printed card. */
+    ctx.fillStyle = rgbCss(tinted([20, 20, 20], tint));
+    core.CARD_REGIONS.markers.forEach(function (marker) {
+      ctx.fillRect(W * marker.x, H * marker.y, W * marker.w, H * marker.h);
+    });
+    var greyR = core.CARD_REGIONS.grey;
+    ctx.fillStyle = rgbCss(tinted([128, 128, 128], tint));
+    ctx.fillRect(W * greyR.x, H * greyR.y, W * greyR.w, H * greyR.h);
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.strokeRect(W * greyR.x, H * greyR.y, W * greyR.w, H * greyR.h);
+    core.CARD_REGIONS.scaleSegments.forEach(function (seg) {
+      ctx.fillStyle = rgbCss(tinted(seg.index % 2 === 0 ? [35, 35, 35] : [245, 245, 245], tint));
+      ctx.fillRect(W * seg.x, H * seg.y, W * seg.w, H * seg.h);
+      ctx.strokeRect(W * seg.x, H * seg.y, W * seg.w, H * seg.h);
+    });
 
     /* Strip body */
     ctx.save();
@@ -1034,8 +1130,9 @@
 
   /* Sample the inner part of a region: mean colour, spread, clipped
      fractions and quadrant luminance for the input quality gate.
-     Quadrants feed the tilt or shadow gradient proxy. No corner
-     markers are detected and no tilt angle is claimed. */
+     Quadrants feed the tilt or shadow gradient proxy. Corner markers
+     are sampled separately for the printed card gate. No tilt angle
+     is claimed. */
   function sampleRegion(region) {
     var insetX = region.w * 0.22, insetY = region.h * 0.22;
     var x = Math.floor(W * (region.x + insetX));
@@ -1082,6 +1179,23 @@
       chlorine: sampleRegion(core.REGIONS.chlorine)
     };
   }
+  /* Card pixels from the exact overlay boxes, for the printed card
+     gate. Samples are labelled simulated. Uploads are labelled
+     uploaded photo. The gate runs before pads are trusted. */
+  function currentCard(regions) {
+    return {
+      sourceKind: state.selectedSample ? "synthetic-sample" : "uploaded-photo",
+      white: regions.white.rgb,
+      black: regions.black.rgb,
+      grey: sampleRegion(core.CARD_REGIONS.grey).rgb,
+      markers: core.CARD_REGIONS.markers.map(function (marker) {
+        return sampleRegion(marker).rgb;
+      }),
+      scaleSegments: core.CARD_REGIONS.scaleSegments.map(function (seg) {
+        return sampleRegion(seg).rgb;
+      })
+    };
+  }
   function currentReading() {
     var regions = currentRegions();
     var variance = (regions.ph.std + regions.chlorine.std) / 2 +
@@ -1090,6 +1204,7 @@
       white: regions.white.rgb, black: regions.black.rgb,
       ph: regions.ph.rgb, chlorine: regions.chlorine.rgb,
       variance: variance, regions: regions,
+      card: currentCard(regions),
       kinetics: currentKineticsInput()
     });
   }
@@ -1237,6 +1352,66 @@
           : "Image SHA-256 is being computed on this device. The image is not uploaded.");
     }
   }
+
+  /* Printed card quality gate panel. Runs on sampled card pixels
+     before reading: card present, corner markers, white and grey
+     white balance patches, scale bar. Fail refuses the verdict in
+     readStrip. Samples are labelled simulated. */
+  function updateCardGatePanel(gate) {
+    var panel = $("#card-gate");
+    var list = $("#card-checks");
+    var badge = $("#card-gate-badge");
+    var note = $("#card-gate-note");
+    var fixBox = $("#card-fix");
+    if (!panel || !list || !gate) return;
+    panel.setAttribute("data-gate-status", gate.status);
+    if (badge) badge.textContent = gate.status === "fail" ? "Card gate failed. No verdict"
+      : gate.status === "warn" ? "Card gate passed with caution"
+      : gate.status === "pass" ? (gate.simulated ? "Simulated card gate passed" : "Card gate passed")
+      : "Card gate not measured";
+    list.innerHTML = gate.checks.map(function (check) {
+      var steps = (check.status === "fail" || check.status === "warn" ||
+          check.status === "not-measured") && check.fixSteps && check.fixSteps.length
+        ? '<ol class="quality-fix-steps">' + check.fixSteps.map(function (step) {
+            return "<li>" + esc(step) + "</li>";
+          }).join("") + "</ol>"
+        : "";
+      return '<li class="quality-check quality-' + esc(check.status) + '">' +
+        "<strong>" + icon(check.icon || "scan") + esc(check.label) +
+        ' <span>' + esc(check.status) + "</span></strong>" +
+        "<span>" + esc(check.detail) + "</span>" +
+        (check.cause && check.status !== "pass"
+          ? '<span class="quality-cause"><b>Why:</b> ' + esc(check.cause) + "</span>" : "") +
+        (check.fixTitle && check.status !== "pass"
+          ? '<span class="quality-fix-title">' + esc(check.fixTitle) + "</span>" : "") +
+        steps +
+        (check.avoid && check.status !== "pass"
+          ? '<span class="quality-avoid">' + esc(check.avoid) + "</span>" : "") +
+        "</li>";
+    }).join("");
+    if (fixBox) {
+      if (gate.primaryFailure && gate.actionPlan && gate.actionPlan.length) {
+        fixBox.hidden = false;
+        fixBox.innerHTML =
+          '<p class="quality-fix-head">' + icon(gate.status === "fail" ? "lock" : "check") +
+          "<strong>" + (gate.status === "fail"
+            ? "Do this before retaking: " : "For a cleaner card photo: ") +
+          esc(gate.primaryFailure.fixTitle) + "</strong></p>" +
+          '<ol class="quality-fix-steps">' + gate.actionPlan.map(function (step) {
+            return "<li>" + esc(step) + "</li>";
+          }).join("") + "</ol>" +
+          (gate.primaryFailure.avoid
+            ? '<p class="quality-avoid">' + esc(gate.primaryFailure.avoid) + "</p>" : "");
+      } else {
+        fixBox.hidden = true;
+        fixBox.innerHTML = "";
+      }
+    }
+    if (note) {
+      note.textContent = gate.sourceLabel + " " + gate.honesty;
+    }
+  }
+
 
   /* ---------- Reagent kinetics timer lock ----------
      Read stays locked until the bottle wait has elapsed in the app.
@@ -1412,6 +1587,7 @@
     updateQualityGatePanel(core.inputQualityGate({
       white: white.rgb, black: black.rgb, variance: variance, regions: regions
     }));
+    updateCardGatePanel(core.cardQualityGate(currentCard(regions)));
     if (panel) panel.setAttribute("data-anchor-status", anchor.status);
     statusEl.textContent = anchor.label + " Lighting: " + anchor.lighting + "." +
       (anchor.reasons.length ? " " + anchor.reasons.join("; ") + "." : "") +
@@ -1709,7 +1885,18 @@
       '<div class="lab-receipt"><small>Receipt code</small><strong>' +
       esc(sheet.receiptCode) + "</strong><span>" + esc(sheet.checkedLabel) + "</span></div></div>" +
       '<pre class="lab-text" id="lab-handoff-text" tabindex="0">' + esc(sheet.text) + "</pre>" +
-      '<div class="custody-box image-custody-box"><h3>Input quality gate and image custody</h3>' +
+      '<div class="custody-box image-custody-box"><h3>Printed card gate, input quality gate and image custody</h3>' +
+      (sheet.cardGate
+        ? '<p><strong>' + esc(sheet.cardGate.label) + '</strong> ' +
+          esc(sheet.cardGate.sourceLabel) + ' Checks: ' +
+          sheet.cardGate.checks.map(function (check) {
+            return esc(check.label) + ": " + esc(check.status);
+          }).join(". ") + ". " + esc(sheet.cardGate.honesty) + '</p>' +
+          (sheet.cardGate.primaryFailure
+            ? '<p><strong>' + esc(sheet.cardGate.primaryFailure.fixTitle) + '.</strong> ' +
+              sheet.cardGate.primaryFailure.fixSteps.map(esc).join(" ") + "</p>"
+            : "")
+        : "<p>Printed card gate result was not recorded for this check.</p>") +
       (sheet.qualityGate
         ? '<p><strong>' + esc(sheet.qualityGate.label) + '</strong> ' +
           sheet.qualityGate.checks.map(function (check) {
@@ -1733,7 +1920,7 @@
           esc(sheet.kinetics.mode) + ', bottle wait ' + sheet.kinetics.requiredSeconds +
           ' seconds. ' + esc(sheet.kinetics.honesty) + '</p>'
         : '<p>Reagent kinetics: timing not recorded for this check. No timing claim is made.</p>') +
-      '<p>Validation: synthetic benchmark only. Ground truth matrix and physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec and ground truth page</a>.</p></div>' +
+      '<p>Validation: synthetic benchmarks only, including the SYNTHETIC sensor variance benchmark on simulated archetypes. No real phone was tested. Ground truth matrix and physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec, sensor variance and ground truth page</a>.</p></div>' +
       '<div class="custody-box"><h3>Chain of custody</h3>' +
       "<p>Screened and handoff prepared are recorded now. Lab receipt and lab result stay pending for the certified lab to complete. The structured JSON carries the same chain with linked event hashes.</p>" +
       '<ol class="custody-list">' + custody + "</ol>" +

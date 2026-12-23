@@ -56,6 +56,24 @@
     chlorine: { x: 0.30, y: 0.56, w: 0.22, h: 0.13 }
   };
 
+  /* Printed reference card geometry, same frame fractions. Four black
+     corner markers frame the card, a neutral grey white balance patch
+     sits beside a five segment scale bar (five 10 mm segments, 50 mm
+     in print). The overlay draws these boxes and the code samples
+     exactly these boxes, so alignment is checked, not assumed. */
+  var CARD_REGIONS = {
+    markers: [
+      { id: "top-left", label: "top left", x: 0.662, y: 0.062, w: 0.036, h: 0.029 },
+      { id: "top-right", label: "top right", x: 0.942, y: 0.062, w: 0.036, h: 0.029 },
+      { id: "bottom-left", label: "bottom left", x: 0.662, y: 0.438, w: 0.036, h: 0.029 },
+      { id: "bottom-right", label: "bottom right", x: 0.942, y: 0.438, w: 0.036, h: 0.029 }
+    ],
+    grey: { x: 0.700, y: 0.425, w: 0.085, h: 0.045 },
+    scaleSegments: [0, 1, 2, 3, 4].map(function (i) {
+      return { index: i, x: 0.800 + i * 0.026, y: 0.425, w: 0.026, h: 0.045 };
+    })
+  };
+
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
 
   /* Redmean colour distance: cheap and much closer to human perception
@@ -183,11 +201,12 @@
      it, so a result can be reproduced or challenged later. Bump the
      stage version when that stage changes behaviour. */
   var PIPELINE_SPEC = {
-    version: "clearwell-pipeline/3.1",
+    version: "clearwell-pipeline/3.2",
     stages: [
       { id: "reagent-kinetics-timer", version: "clearwell-reagent-kinetics/1.0" },
+      { id: "printed-card-quality-gate", version: "clearwell-card-quality/1.0" },
       { id: "input-quality-gate", version: "clearwell-input-quality/1.1" },
-      { id: "calibration-anchor", version: "clearwell-calibration/1.0" },
+      { id: "calibration-anchor", version: "clearwell-calibration/1.1" },
       { id: "colour-match", version: "clearwell-colour-match/1.0" },
       { id: "scoring", version: "clearwell-scoring/1.0" },
       { id: "image-custody", version: "clearwell-image-custody/1.0" },
@@ -201,8 +220,9 @@
      Runs before pads are trusted. Pixel metrics come from the sampled
      regions: clipped white or black fractions, per region spread, and
      quadrant mean luminance for the two anchors. Tilt is a proxy only:
-     the card has no corner markers, so ClearWell cannot measure a tilt
-     angle and does not claim one. Uneven anchor quadrants suggest the
+     corner markers are checked for presence and alignment by the
+     printed card gate, but no tilt angle is measured or claimed.
+     Uneven anchor quadrants suggest the
      phone was not parallel, the card was bent, or a shadow or glare
      gradient crossed the frame. A failed gate refuses the verdict. */
   var INPUT_QUALITY_SPEC = {
@@ -226,7 +246,7 @@
       padSpreadFailAbove: 48,
       padSpreadWarnAbove: 26
     },
-    tiltNote: "Tilt is inferred from uneven anchor brightness only. No corner markers are detected and no tilt angle is claimed.",
+    tiltNote: "Tilt is inferred from uneven anchor brightness only. Corner markers are checked separately for presence and alignment, and no tilt angle is claimed.",
     guidance: "Every check carries a named cause and ordered fix steps for that exact failure, not one generic retake line. A failed gate surfaces the first failure as the primary fix and keeps the other failures listed.",
     result: "Fail refuses the verdict and asks for a retake with specific steps per failure. Warn allows a verdict with confidence capped. Not measured checks are named, never silently passed."
   };
@@ -580,6 +600,295 @@
     };
   }
 
+  /* ---------- Printed reference card quality gate ----------
+     Runs before pads are trusted, on pixels sampled from the card
+     boxes in the frame: is a card pattern present at all, are all
+     four corner markers dark where they should be, do the white and
+     grey white balance patches order and cast consistently, and does
+     the five segment scale bar alternate as printed. A fail refuses
+     the verdict with ordered fix steps. Honest limits: this checks
+     the pattern in the photo. It cannot prove the card was printed
+     at true size, because a photo has no absolute scale, so the
+     50 mm ruler check before first use still stands. It cannot
+     certify a home printed card. Sample strips run the same checks
+     on drawn pixels and are labelled simulated, never a printed card. */
+  var CARD_QUALITY_SPEC = {
+    version: "clearwell-card-quality/1.0",
+    checks: ["card-present", "corner-markers", "white-balance-patch", "scale-bar"],
+    thresholds: {
+      cardContrastFailBelow: 50,
+      cardWhiteMeanFailBelow: 80,
+      markerDarkBelowWhiteBy: 60,
+      markerMeanFailAbove: 150,
+      whiteCastFailAbove: 115,
+      whiteCastWarnAbove: 55,
+      greyOrderingMargin: 25,
+      greyCastMismatchWarnAbove: 45,
+      scaleBoundaryContrastFailBelow: 40,
+      scaleBoundaryContrastWarnBelow: 70
+    },
+    geometry: CARD_REGIONS,
+    printedCard: {
+      cornerMarkers: "Four solid black squares, 8 mm, one near each card corner.",
+      whiteBalancePatches: "White anchor RGB 245, 245, 245 and neutral grey patch RGB 128, 128, 128, printed matte.",
+      scaleBar: "Five alternating black and white segments, 10 mm each, 50 mm total. Measure with a ruler after printing at 100 percent. The photo check confirms the segment pattern and frame alignment. It cannot measure millimetres in a photo."
+    },
+    result: "Fail refuses the verdict before pads are trusted and gives ordered fix steps per failure. Warn caps confidence. Inputs with no card pixels supplied are named not measured, never silently passed.",
+    honesty: "Pattern consistent is not certified. A home printed card is not certified, print colours vary, and the card corrects lighting only. It does not calibrate strip chemistry. Screening pH and free chlorine only, never proof that water is safe."
+  };
+  function cardQualitySpec() { return JSON.parse(JSON.stringify(CARD_QUALITY_SPEC)); }
+
+  function cardRgb(value) {
+    var rgb = Array.isArray(value) ? value : value && value.rgb;
+    if (!Array.isArray(rgb) || rgb.length < 3) return null;
+    var out = [Number(rgb[0]), Number(rgb[1]), Number(rgb[2])];
+    return out.some(function (v) { return !isFinite(v); }) ? null : out;
+  }
+  function rgbMean(rgb) { return rgb ? (rgb[0] + rgb[1] + rgb[2]) / 3 : null; }
+  function rgbCast(rgb) {
+    return rgb ? Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2]) : null;
+  }
+
+  function cardQualityGate(input) {
+    var data = input || {};
+    var sourceKind = ["uploaded-photo", "synthetic-sample", "simulated"].indexOf(data.sourceKind) !== -1
+      ? data.sourceKind : "not-recorded";
+    var simulated = sourceKind === "synthetic-sample" || sourceKind === "simulated";
+    var sourceLabel = simulated
+      ? "Simulated sample card. These checks ran on drawn sample pixels, not on a printed card or a real photo."
+      : sourceKind === "uploaded-photo"
+        ? "Uploaded photo card check. The pattern in the photo is checked on this device. The photo is not uploaded."
+        : "Card source was not recorded for this input.";
+    var white = cardRgb(data.white), black = cardRgb(data.black), grey = cardRgb(data.grey);
+    var markers = Array.isArray(data.markers) ? data.markers.map(cardRgb) : [];
+    var segments = Array.isArray(data.scaleSegments) ? data.scaleSegments.map(cardRgb) : [];
+    var measured = !!(white && black && grey && markers.length === 4 &&
+      markers.every(Boolean) && segments.length === 5 && segments.every(Boolean));
+    var t = CARD_QUALITY_SPEC.thresholds;
+    var checks = [];
+    function add(id, label, status, detail, metric, guidance) {
+      var g = guidance || {};
+      checks.push({
+        id: id, label: label, status: status, detail: detail, metric: metric || null,
+        icon: g.icon || "scan", cause: g.cause || "", fixTitle: g.fixTitle || "",
+        fixSteps: Array.isArray(g.fixSteps) ? g.fixSteps.slice() : [], avoid: g.avoid || ""
+      });
+    }
+    if (!measured) {
+      ["card-present", "corner-markers", "white-balance-patch", "scale-bar"].forEach(function (id) {
+        var labels = { "card-present": "Card present", "corner-markers": "Corner markers",
+          "white-balance-patch": "White balance patches", "scale-bar": "Scale bar" };
+        add(id, labels[id], "not-measured",
+          "Not measured for this input. No card pixels were supplied, so this check is named, not passed silently.",
+          { failure: "not-measured" },
+          { cause: "This input carried no printed card pixel data.",
+            fixTitle: "Use the scan frame",
+            fixSteps: ["Photograph the strip and printed card inside the frame boxes so the card checks can run before reading."],
+            avoid: "Do not treat not measured as passed." });
+      });
+    } else {
+      var whiteMean = rgbMean(white), blackMean = rgbMean(black), greyMean = rgbMean(grey);
+      var contrast = whiteMean - blackMean;
+      var freshStep = "If the strip has dried past the read window on its bottle, use a fresh strip and restart the wait timer instead of rephotographing the old one.";
+
+      if (contrast < t.cardContrastFailBelow || whiteMean < t.cardWhiteMeanFailBelow) {
+        add("card-present", "Card present", "fail",
+          "No readable reference card pattern. White box mean " + Math.round(whiteMean) +
+            " and black box mean " + Math.round(blackMean) + " give contrast " + Math.round(contrast) +
+            ". The card may be missing, outside its boxes, shadowed, or the light is too dim.",
+          { whiteMean: Math.round(whiteMean), blackMean: Math.round(blackMean),
+            contrast: Math.round(contrast), failure: "card-not-found" },
+          { icon: "scan", cause: "The white and black boxes do not show the strong light and dark pattern a reference card makes, so there is nothing trustworthy to correct lighting from.",
+            fixTitle: "Put the printed card in the frame",
+            fixSteps: [
+              "Place the printed card flat on the right of the strip, white square above black square, each inside its dashed box.",
+              "Move into bright, even shade and clear any shadow off the card.",
+              "If you have no card, print the calibration card below at 100 percent, measure the 50 mm scale bar with a ruler, then retake.",
+              freshStep],
+            avoid: "Do not read pads without a card and guess the lighting correction. A refused verdict is safer than an invented one." });
+      } else {
+        add("card-present", "Card present", "pass",
+          "Reference card pattern found. White box mean " + Math.round(whiteMean) +
+            ", black box mean " + Math.round(blackMean) + ", contrast " + Math.round(contrast) + ".",
+          { whiteMean: Math.round(whiteMean), blackMean: Math.round(blackMean), contrast: Math.round(contrast) },
+          { icon: "scan", cause: "The light and dark card pattern is where the frame expects it.",
+            fixTitle: "Keep the card there", fixSteps: ["Keep the same card position for any retest."], avoid: "" });
+      }
+
+      var markerMeans = markers.map(rgbMean);
+      var missing = [];
+      markerMeans.forEach(function (mean, i) {
+        if (mean > t.markerMeanFailAbove || mean > whiteMean - t.markerDarkBelowWhiteBy) {
+          missing.push(CARD_REGIONS.markers[i].label);
+        }
+      });
+      if (missing.length) {
+        add("corner-markers", "Corner markers", "fail",
+          "Corner marker not dark where expected: " + missing.join(", ") +
+            ". Marker means " + markerMeans.map(function (m) { return Math.round(m); }).join(", ") +
+            " against white mean " + Math.round(whiteMean) +
+            ". The card may be cropped, rotated, too far away, covered, or an old card without markers.",
+          { markerMeans: markerMeans.map(function (m) { return Math.round(m); }),
+            missing: missing, failure: "markers-missing" },
+          { icon: "scan", cause: "All four black corner markers must sit inside their small corner boxes. A missing marker means the card geometry in the photo cannot be trusted, so patch positions may be shifted too.",
+            fixTitle: "Fit all four corner markers in their boxes",
+            fixSteps: [
+              "Move the phone closer or further until the whole card fills the right side of the frame and each black corner square sits in its small box. Start with the " + missing[0] + " marker.",
+              "Straighten the card so it is not rotated, flatten any curl, and move fingers or shadow off the corners.",
+              "If your printed card has no corner markers, reprint the current card below at 100 percent and measure the scale bar before use.",
+              freshStep],
+            avoid: "Do not crop or rotate the photo in an editor to force markers into place. Retake it in the frame." });
+      } else {
+        add("corner-markers", "Corner markers", "pass",
+          "All four corner markers are dark in their boxes. Marker means " +
+            markerMeans.map(function (m) { return Math.round(m); }).join(", ") + ".",
+          { markerMeans: markerMeans.map(function (m) { return Math.round(m); }), missing: [] },
+          { icon: "scan", cause: "Card corners are aligned with the frame, so patch sampling positions are consistent.",
+            fixTitle: "Keep the phone parallel", fixSteps: ["Keep all four markers in their boxes for any retest."], avoid: "" });
+      }
+
+      var whiteCast = rgbCast(white), greyCast = rgbCast(grey);
+      var orderingOk = greyMean > blackMean + t.greyOrderingMargin &&
+        greyMean < whiteMean - t.greyOrderingMargin;
+      if (!orderingOk || whiteCast > t.whiteCastFailAbove) {
+        add("white-balance-patch", "White balance patches", "fail",
+          !orderingOk
+            ? "Grey white balance patch does not sit between black and white. Black mean " +
+              Math.round(blackMean) + ", grey mean " + Math.round(greyMean) + ", white mean " +
+              Math.round(whiteMean) + ". The grey patch may be covered, faded, glossy, or outside its box."
+            : "Colour cast on the white patch is " + Math.round(whiteCast) +
+              ", too strong to correct honestly from this card.",
+          { whiteMean: Math.round(whiteMean), greyMean: Math.round(greyMean),
+            blackMean: Math.round(blackMean), whiteCast: Math.round(whiteCast),
+            greyCast: Math.round(greyCast), failure: orderingOk ? "cast-too-strong" : "grey-ordering" },
+          { icon: "sun", cause: "White and grey patches are the neutral references for lighting correction. If grey does not read between black and white, or the cast is extreme, the correction would invent pad colours.",
+            fixTitle: "Fix the neutral patches and the light",
+            fixSteps: [
+              "Check the grey patch box sits fully on the grey square, with nothing covering it, and the white square is clean and matte.",
+              "Move to bright, even, neutral shade. Avoid strongly coloured walls, direct sun and flash.",
+              "Replace a faded, stained, wet or glossy card with a fresh matte print at 100 percent.",
+              freshStep],
+            avoid: "Do not white balance the photo in an editor and re-upload it. The patches must be neutral in the original photo." });
+      } else if (whiteCast > t.whiteCastWarnAbove ||
+          Math.abs(greyCast - whiteCast) > t.greyCastMismatchWarnAbove) {
+        add("white-balance-patch", "White balance patches", "warn",
+          "White and grey patches order correctly, but the light cast is noticeable. White cast " +
+            Math.round(whiteCast) + ", grey cast " + Math.round(greyCast) +
+            ". Correction is applied and confidence is capped.",
+          { whiteMean: Math.round(whiteMean), greyMean: Math.round(greyMean),
+            whiteCast: Math.round(whiteCast), greyCast: Math.round(greyCast), failure: "cast-noticeable" },
+          { icon: "sun", cause: "Warm or cool light is shifting neutral patches. The white patch correction handles some of it, not all.",
+            fixTitle: "Neutral shade would read cleaner",
+            fixSteps: ["If you can, retake in bright neutral shade with the same card position.",
+              "Keep the same light for any retest so checks stay comparable."],
+            avoid: "Do not use direct flash to overpower the cast. That trades cast for glare." });
+      } else {
+        add("white-balance-patch", "White balance patches", "pass",
+          "White and grey patches are neutral enough and order correctly. Black " +
+            Math.round(blackMean) + ", grey " + Math.round(greyMean) + ", white " +
+            Math.round(whiteMean) + ". White cast " + Math.round(whiteCast) + ".",
+          { whiteMean: Math.round(whiteMean), greyMean: Math.round(greyMean),
+            whiteCast: Math.round(whiteCast), greyCast: Math.round(greyCast) },
+          { icon: "sun", cause: "Neutral references agree, so lighting correction starts from a sound base.",
+            fixTitle: "Keep this light", fixSteps: ["Use the same light and card for any retest."], avoid: "" });
+      }
+
+      var segMeans = segments.map(rgbMean);
+      var boundaries = [];
+      for (var bi = 0; bi < segMeans.length - 1; bi++) {
+        boundaries.push(Math.abs(segMeans[bi + 1] - segMeans[bi]));
+      }
+      var minBoundary = Math.min.apply(null, boundaries);
+      var alternates = segMeans.every(function (mean, i) {
+        return i % 2 === 0 ? mean < greyMean : mean > greyMean;
+      });
+      if (!alternates || minBoundary < t.scaleBoundaryContrastFailBelow) {
+        add("scale-bar", "Scale bar", "fail",
+          "Scale bar segment pattern not readable. Segment means " +
+            segMeans.map(function (m) { return Math.round(m); }).join(", ") +
+            ". Five alternating black and white segments should sit in the scale box. The bar may be cropped, blurred, covered, or from an old card print.",
+          { segmentMeans: segMeans.map(function (m) { return Math.round(m); }),
+            minBoundaryContrast: Math.round(minBoundary), failure: "scale-pattern" },
+          { icon: "ruler", cause: "The segmented scale bar confirms the current card print and that the card fills the frame at the expected size. A flat or shifted bar means card scale in the frame is unproven.",
+            fixTitle: "Line up the segmented scale bar",
+            fixSteps: [
+              "Move the phone until the five black and white segments sit inside the scale box beside the grey patch, sharp and uncovered.",
+              "Before first use, measure the printed bar with a ruler. It must measure 50 mm. If it does not, reprint at 100 percent actual size, not fit to page.",
+              "Replace a faded or blurred print. Use matte paper so segments stay crisp.",
+              freshStep],
+            avoid: "Do not stretch the photo to make the bar fit. The ruler check on paper and a fresh retake are the fix." });
+      } else if (minBoundary < t.scaleBoundaryContrastWarnBelow) {
+        add("scale-bar", "Scale bar", "warn",
+          "Scale segments alternate, but boundary contrast is soft at " + Math.round(minBoundary) +
+            ". Focus, print quality or light may be limiting the card check. Confidence is capped.",
+          { segmentMeans: segMeans.map(function (m) { return Math.round(m); }),
+            minBoundaryContrast: Math.round(minBoundary), failure: "scale-soft" },
+          { icon: "ruler", cause: "Soft segment edges suggest slight blur, a light print, or glare over the bar.",
+            fixTitle: "Sharpen the scale bar",
+            fixSteps: ["Tap the card to focus, hold steady, and retake if you can.",
+              "Check the printed bar measures 50 mm with a ruler and reprint if segments look pale."],
+            avoid: "Do not sharpen the photo in an editor and re-upload it." });
+      } else {
+        add("scale-bar", "Scale bar", "pass",
+          "Five scale segments alternate clearly. Segment means " +
+            segMeans.map(function (m) { return Math.round(m); }).join(", ") +
+            ". This confirms the pattern and frame alignment. Millimetres are confirmed by your ruler on paper, not by the photo.",
+          { segmentMeans: segMeans.map(function (m) { return Math.round(m); }),
+            minBoundaryContrast: Math.round(minBoundary) },
+          { icon: "ruler", cause: "The current card print is in frame at the expected scale.",
+            fixTitle: "Keep the ruler check", fixSteps: ["Re-measure the bar if you reprint the card. It must measure 50 mm."], avoid: "" });
+      }
+    }
+
+    var fails = checks.filter(function (c) { return c.status === "fail"; });
+    var warns = checks.filter(function (c) { return c.status === "warn"; });
+    var notMeasured = checks.filter(function (c) { return c.status === "not-measured"; })
+      .map(function (c) { return c.id; });
+    var status = !measured ? "not-measured" : fails.length ? "fail" : warns.length ? "warn" : "pass";
+    var primary = fails[0] || warns[0] || null;
+    var actionPlan = [];
+    (fails.length ? fails : warns).forEach(function (check) {
+      check.fixSteps.forEach(function (step) {
+        if (actionPlan.indexOf(step) === -1) actionPlan.push(step);
+      });
+    });
+    return {
+      version: CARD_QUALITY_SPEC.version,
+      status: status,
+      passed: status === "pass" || status === "warn",
+      measured: measured,
+      sourceKind: sourceKind,
+      simulated: simulated,
+      sourceLabel: sourceLabel,
+      label: status === "fail" ? "Printed card gate failed. No verdict. Retake needed."
+        : status === "warn" ? "Printed card gate passed with caution."
+        : status === "pass" ? "Printed card gate passed."
+        : "Printed card gate not measured for this input.",
+      checks: checks,
+      reasons: (fails.length ? fails : warns).map(function (c) { return c.detail; }),
+      notMeasured: notMeasured,
+      primaryFailure: primary ? {
+        id: primary.id, label: primary.label, status: primary.status,
+        failure: primary.metric && primary.metric.failure ? primary.metric.failure : null,
+        cause: primary.cause, fixTitle: primary.fixTitle,
+        fixSteps: primary.fixSteps.slice(), avoid: primary.avoid
+      } : null,
+      actionPlan: actionPlan,
+      retake: status === "fail"
+        ? "Retake needed before any reading. " + primary.fixTitle + ": " + primary.fixSteps.join(" ") +
+          (fails.length > 1
+            ? " Also fix: " + fails.slice(1).map(function (c) { return c.fixTitle.toLowerCase(); }).join("; ") + "."
+            : "")
+        : status === "warn"
+          ? "No retake required, but a cleaner card photo would read better. " +
+            primary.fixTitle + ": " + primary.fixSteps.join(" ")
+          : status === "pass"
+            ? "No retake needed for the printed card. Keep the same card, light and angle for any retest."
+            : "Card checks were not measured for this input. Photograph the strip and printed card inside the frame boxes so the gate can run.",
+      honesty: CARD_QUALITY_SPEC.honesty
+    };
+  }
+
   /* ---------- SHA-256 image custody ----------
      Pure JavaScript SHA-256 so the same code hashes on the phone and
      in Node tests. The hash identifies the exact bytes hashed. It
@@ -759,14 +1068,24 @@
      JSON and the README all read from these same numbers, so the
      printed card and the code cannot quietly drift apart. */
   var CALIBRATION_SPEC = {
-    version: "clearwell-calibration/1.0",
+    version: "clearwell-calibration/1.1",
     purpose: "Reference anchors for lighting correction before pH and free chlorine pads are screened. Screening only, never proof that water is safe.",
     anchors: {
       white: { rgb: [245, 245, 245], hex: "#F5F5F5", patchMm: 24 },
-      black: { rgb: [35, 35, 35], hex: "#232323", patchMm: 24 }
+      black: { rgb: [35, 35, 35], hex: "#232323", patchMm: 24 },
+      greyWhiteBalance: { rgb: [128, 128, 128], hex: "#808080", patchMm: [24, 12] }
+    },
+    cardQualityGate: {
+      version: "clearwell-card-quality/1.0",
+      checks: ["card-present", "corner-markers", "white-balance-patch", "scale-bar"],
+      cornerMarkersMm: 8,
+      scaleSegments: "Five alternating black and white segments, 10 mm each, 50 mm total.",
+      rule: "The printed card gate runs on sampled card pixels before pads are trusted. Fail refuses the verdict with ordered fix steps. Sample strips are simulated and labelled as such.",
+      limit: "The photo check confirms pattern and frame alignment. It cannot measure millimetres in a photo or certify a home printed card. Measure the 50 mm bar with a ruler after printing."
     },
     geometry: {
       frameRegions: REGIONS,
+      cardRegions: CARD_REGIONS,
       patchMm: 24,
       patchGapMm: 8,
       scaleCheckMm: 50,
@@ -1110,13 +1429,276 @@
       doesNotTest: [
         "Real strip chemistry, brand or lot variation, strip expiry or storage.",
         "Real water matrices, turbidity, temperature, or interfering substances.",
-        "Real phone cameras, image processing, focus, glare, tilt, or compression.",
+        "Real phone cameras, image processing, focus, glare, tilt, or compression. The separate synthetic sensor variance benchmark simulates archetypes only and does not close this gap.",
         "Dip technique, wait time, or reading a strip past its read window.",
         "Any certified lab result. There is no lab truth in this benchmark."
       ],
       claimGate: "No field accuracy, sensitivity, specificity, or safety claim may be made from this benchmark. Those claims wait for the physical strip protocol below, completed against certified lab results.",
       disclaimer: BENCHMARK_LABEL
     };
+  }
+
+  /* ---------- Synthetic sensor variance benchmark ----------
+     SYNTHETIC. Generated pad and card colours pushed through five
+     invented phone sensor archetypes and four generated lighting
+     conditions, then read through the same card gate, anchor,
+     calibration and scoring pipeline as a photo. It measures how
+     much the software reading moves when only the simulated sensor
+     changes. It is not field accuracy: no real phone, lens, image
+     processor, strip, water or lab result is involved, archetypes
+     are not named phone models, and no result here may be quoted
+     as real device performance or proof that water is safe. */
+  var SENSOR_LABEL =
+    "SYNTHETIC sensor variance benchmark. Simulated phone sensor archetypes and generated lighting only. This is not field accuracy, not a test of any real phone, not a lab result, and never proof that water is safe.";
+  var SENSOR_DEVICES = [
+    { id: "low-cost-android", label: "Low cost Android archetype",
+      channelGain: [1.04, 1.0, 0.94], gamma: 1.12, saturation: 1.12,
+      crossTalk: 0.045, noiseSigma: 7, autoWhiteBalance: 0.35 },
+    { id: "mid-android", label: "Mid range Android archetype",
+      channelGain: [1.02, 1.0, 0.98], gamma: 1.06, saturation: 1.07,
+      crossTalk: 0.03, noiseSigma: 5, autoWhiteBalance: 0.55 },
+    { id: "flagship-android", label: "Flagship Android archetype",
+      channelGain: [1.0, 1.0, 1.01], gamma: 1.03, saturation: 1.1,
+      crossTalk: 0.02, noiseSigma: 3.5, autoWhiteBalance: 0.7 },
+    { id: "iphone-class", label: "iPhone class archetype",
+      channelGain: [1.01, 1.0, 0.99], gamma: 1.05, saturation: 1.04,
+      crossTalk: 0.018, noiseSigma: 3, autoWhiteBalance: 0.75 },
+    { id: "older-phone", label: "Older phone archetype",
+      channelGain: [1.06, 0.99, 0.9], gamma: 1.18, saturation: 0.94,
+      crossTalk: 0.06, noiseSigma: 9, autoWhiteBalance: 0.25 }
+  ];
+  var SENSOR_LIGHTING = [
+    { id: "bright-daylight-shade", label: "Bright daylight shade", tint: [1, 0.99, 0.96] },
+    { id: "warm-indoor", label: "Warm indoor bulb", tint: [1, 0.82, 0.58] },
+    { id: "cool-shade", label: "Cool shade", tint: [0.82, 0.9, 1] },
+    { id: "dim-warm", label: "Dim warm room", tint: [0.72, 0.58, 0.42] }
+  ];
+  var SENSOR_GRID = {
+    ph: [5.8, 6.5, 7.2, 8.0, 8.8],
+    chlorineMgL: [0, 0.4, 1.0, 2.0, 5.0],
+    replicates: 4
+  };
+
+  function sensorNoise(seed, sigma) {
+    /* Deterministic near normal noise: mean of three hashed uniforms,
+       scaled to about sigma counts. Same seed, same case, every run. */
+    var total = 0;
+    for (var i = 0; i < 3; i++) {
+      var x = Math.sin((seed + i * 131) * 127.1 + 311.7) * 43758.5453;
+      total += (x - Math.floor(x)) * 2 - 1;
+    }
+    return Math.round(total / 3 * sigma * 1.7);
+  }
+
+  function sensorObserved(rgb, device, lighting, seed) {
+    /* Order matters and is published: lighting tint partly removed by
+       simulated auto white balance, then channel gain, gamma,
+       saturation around luminance, channel cross talk, then noise. */
+    var tinted = rgb.map(function (v, c) {
+      var residualTint = 1 + (lighting.tint[c] - 1) * (1 - device.autoWhiteBalance);
+      return v * residualTint * device.channelGain[c];
+    });
+    var gammaed = tinted.map(function (v) {
+      return 255 * Math.pow(clamp(v, 0, 255) / 255, device.gamma);
+    });
+    var lum = 0.2126 * gammaed[0] + 0.7152 * gammaed[1] + 0.0722 * gammaed[2];
+    var saturated = gammaed.map(function (v) {
+      return lum + (v - lum) * device.saturation;
+    });
+    var k = device.crossTalk;
+    var mixed = [
+      saturated[0] * (1 - k) + saturated[1] * k * 0.7 + saturated[2] * k * 0.3,
+      saturated[0] * k * 0.4 + saturated[1] * (1 - k) + saturated[2] * k * 0.6,
+      saturated[0] * k * 0.3 + saturated[1] * k * 0.7 + saturated[2] * (1 - k)
+    ];
+    return mixed.map(function (v, c) {
+      return clamp(Math.round(v) + sensorNoise(seed + c * 17, device.noiseSigma), 0, 255);
+    });
+  }
+
+  function errorStats(errors) {
+    if (!errors.length) {
+      return { mae: null, bias: null, variance: null, sd: null, p95Abs: null, maxAbs: null };
+    }
+    var mean = errors.reduce(function (a, b) { return a + b; }, 0) / errors.length;
+    var variance = errors.reduce(function (a, b) {
+      return a + (b - mean) * (b - mean);
+    }, 0) / errors.length;
+    var absSorted = errors.map(Math.abs).sort(function (a, b) { return a - b; });
+    return {
+      mae: roundTo(absSorted.reduce(function (a, b) { return a + b; }, 0) / errors.length, 3),
+      bias: roundTo(mean, 3),
+      variance: roundTo(variance, 4),
+      sd: roundTo(Math.sqrt(variance), 3),
+      p95Abs: roundTo(absSorted[Math.min(absSorted.length - 1,
+        Math.floor(0.95 * absSorted.length))], 3),
+      maxAbs: roundTo(absSorted[absSorted.length - 1], 3)
+    };
+  }
+
+  function summariseSensorCases(cases) {
+    var accepted = cases.filter(function (c) { return !c.refused; });
+    var confusion = { tp: 0, fp: 0, tn: 0, fn: 0 };
+    accepted.forEach(function (c) {
+      if (c.truthWarning && c.predictedWarning) confusion.tp++;
+      else if (!c.truthWarning && c.predictedWarning) confusion.fp++;
+      else if (!c.truthWarning && !c.predictedWarning) confusion.tn++;
+      else confusion.fn++;
+    });
+    function ratio(num, den) { return den ? roundTo(num / den, 3) : null; }
+    return {
+      cases: cases.length,
+      accepted: accepted.length,
+      refused: cases.length - accepted.length,
+      refusalRate: ratio(cases.length - accepted.length, cases.length),
+      ph: errorStats(accepted.map(function (c) { return c.phError; })),
+      chlorine: errorStats(accepted.map(function (c) { return c.chlorineError; })),
+      confusion: confusion,
+      precision: ratio(confusion.tp, confusion.tp + confusion.fp),
+      recall: ratio(confusion.tp, confusion.tp + confusion.fn),
+      falsePositiveRate: ratio(confusion.fp, confusion.fp + confusion.tn)
+    };
+  }
+
+  var sensorBenchmarkCache = null;
+  function sensorVarianceBenchmark() {
+    if (sensorBenchmarkCache) return JSON.parse(JSON.stringify(sensorBenchmarkCache));
+    var all = [];
+    var byDeviceCases = {}, byLightingCases = {};
+    SENSOR_DEVICES.forEach(function (d) { byDeviceCases[d.id] = []; });
+    SENSOR_LIGHTING.forEach(function (l) { byLightingCases[l.id] = []; });
+    /* Inter device spread: same truth, lighting and replicate read by
+       every archetype. Spread across archetypes is the sensor
+       variance headline, separate from error against truth. */
+    var spreadGroups = {};
+    SENSOR_DEVICES.forEach(function (device, di) {
+      SENSOR_LIGHTING.forEach(function (lighting, li) {
+        SENSOR_GRID.ph.forEach(function (ph, pi) {
+          SENSOR_GRID.chlorineMgL.forEach(function (chlorine, ci) {
+            for (var rep = 0; rep < SENSOR_GRID.replicates; rep++) {
+              var seed = 700000 + di * 100000 + li * 20000 + pi * 1000 + ci * 100 + rep * 7;
+              function obs(rgb, offset) {
+                return sensorObserved(rgb, device, lighting, seed + offset);
+              }
+              var white = obs(ANCHOR_TARGETS.white, 1);
+              var black = obs(ANCHOR_TARGETS.black, 2);
+              var reading = readStrip({
+                white: white, black: black,
+                ph: obs(colourForValue(PH_SCALE, ph), 3),
+                chlorine: obs(colourForValue(CHLORINE_SCALE, chlorine), 4),
+                variance: 8,
+                card: {
+                  sourceKind: "simulated",
+                  white: white, black: black,
+                  grey: obs([128, 128, 128], 5),
+                  markers: [0, 1, 2, 3].map(function (m) { return obs([35, 35, 35], 10 + m); }),
+                  scaleSegments: [0, 1, 2, 3, 4].map(function (seg) {
+                    return obs(seg % 2 === 0 ? [35, 35, 35] : [245, 245, 245], 20 + seg);
+                  })
+                }
+              });
+              var truth = evaluate({ ph: ph, chlorine: chlorine, confidence: 1 });
+              var refused = reading.verdict.severity === "unclear";
+              var item = {
+                device: device.id, lighting: lighting.id, replicate: rep,
+                truth: { ph: ph, chlorineMgL: chlorine, severity: truth.severity },
+                predicted: {
+                  ph: refused ? null : reading.ph,
+                  chlorineMgL: refused ? null : reading.chlorine,
+                  severity: reading.verdict.severity,
+                  confidence: reading.confidence,
+                  cardGateStatus: reading.cardGate ? reading.cardGate.status : null
+                },
+                refused: refused,
+                truthWarning: truth.severity === "caution" || truth.severity === "poor",
+                predictedWarning: reading.verdict.severity === "caution" ||
+                  reading.verdict.severity === "poor",
+                phError: reading.ph - ph,
+                chlorineError: reading.chlorine - chlorine
+              };
+              all.push(item);
+              byDeviceCases[device.id].push(item);
+              byLightingCases[lighting.id].push(item);
+              var key = li + "|" + pi + "|" + ci + "|" + rep;
+              if (!spreadGroups[key]) spreadGroups[key] = [];
+              if (!refused) spreadGroups[key].push(item);
+            }
+          });
+        });
+      });
+    });
+    var phSpreads = [], clSpreads = [], phSpreadVars = [], clSpreadVars = [];
+    Object.keys(spreadGroups).forEach(function (key) {
+      var group = spreadGroups[key];
+      if (group.length < 3) return;
+      function spread(values) {
+        var mean = values.reduce(function (a, b) { return a + b; }, 0) / values.length;
+        var variance = values.reduce(function (a, b) {
+          return a + (b - mean) * (b - mean);
+        }, 0) / values.length;
+        return { sd: Math.sqrt(variance), variance: variance };
+      }
+      var phSpread = spread(group.map(function (c) { return c.predicted.ph; }));
+      var clSpread = spread(group.map(function (c) { return c.predicted.chlorineMgL; }));
+      phSpreads.push(phSpread.sd); phSpreadVars.push(phSpread.variance);
+      clSpreads.push(clSpread.sd); clSpreadVars.push(clSpread.variance);
+    });
+    function meanOf(values) {
+      return values.length
+        ? roundTo(values.reduce(function (a, b) { return a + b; }, 0) / values.length, 4)
+        : null;
+    }
+    var result = {
+      name: "Synthetic sensor variance benchmark",
+      version: "clearwell-sensor-variance/1.0",
+      synthetic: true,
+      fieldAccuracy: false,
+      label: SENSOR_LABEL,
+      screenedParameters: ["pH", "free chlorine"],
+      method: "Generated pH and free chlorine pad colours plus generated reference card colours (white, black, grey, corner markers, scale segments) are pushed through five invented phone sensor archetypes under four generated lighting conditions, with four deterministic noise replicates per cell, then read through the same printed card gate, anchor check, calibration, colour matching and scoring pipeline as a photo. Sensor model order: lighting tint partly removed by simulated auto white balance, channel gain, gamma, saturation around luminance, channel cross talk, then deterministic near normal noise. Archetypes are parameter sets, not named phone models and not measurements of real devices.",
+      statistics: "MAE is mean absolute error on accepted cases. Bias is mean signed error. Variance and SD are population variance and standard deviation of signed error on accepted cases. Refusals are excluded from error statistics and warning confusion and counted separately. Inter device spread groups the same truth, lighting and replicate across archetypes and reports mean within group SD and variance of the predicted value, so sensor to sensor movement is visible apart from error against truth.",
+      seedFormula: "700000 + deviceIndex*100000 + lightingIndex*20000 + phIndex*1000 + chlorineIndex*100 + replicate*7, with small offsets per region. Same seed, same cases, every run.",
+      grid: JSON.parse(JSON.stringify(SENSOR_GRID)),
+      devices: SENSOR_DEVICES.map(function (device) {
+        var summary = summariseSensorCases(byDeviceCases[device.id]);
+        summary.id = device.id;
+        summary.label = device.label;
+        summary.parameters = {
+          channelGain: device.channelGain.slice(), gamma: device.gamma,
+          saturation: device.saturation, crossTalk: device.crossTalk,
+          noiseSigma: device.noiseSigma, autoWhiteBalance: device.autoWhiteBalance
+        };
+        return summary;
+      }),
+      lighting: SENSOR_LIGHTING.map(function (lighting) {
+        var summary = summariseSensorCases(byLightingCases[lighting.id]);
+        summary.id = lighting.id;
+        summary.label = lighting.label;
+        summary.tint = lighting.tint.slice();
+        return summary;
+      }),
+      overall: summariseSensorCases(all),
+      interDeviceSpread: {
+        groups: phSpreads.length,
+        phMeanSd: meanOf(phSpreads),
+        phMeanVariance: meanOf(phSpreadVars),
+        chlorineMeanSdMgL: meanOf(clSpreads),
+        chlorineMeanVariance: meanOf(clSpreadVars),
+        note: "Mean within group spread across simulated archetypes for the same generated truth, lighting and replicate, accepted reads only. Synthetic movement, not real phone agreement."
+      },
+      doesNotTest: [
+        "Any real phone, sensor, lens, focus system, image signal processor, HDR, night mode, or vendor colour science. Archetypes are invented parameter sets.",
+        "Real photo files: JPEG or HEIC compression, resizing, messaging app recompression, or screenshot capture.",
+        "Real printed cards: printer colour error, paper, fading, gloss, or a card printed at the wrong scale.",
+        "Real strip chemistry, brand or lot variation, expiry, dip technique, wait time, or water matrix effects.",
+        "Glare, tilt, blur, shadow, or hand shake geometry. Card colours are generated in place, so the card gate sees pattern shifts, not placement failures.",
+        "Any certified lab result. There is no lab truth in this benchmark."
+      ],
+      claimGate: "No field accuracy, device ranking, sensitivity, specificity, or safety claim may be made from this benchmark. A low simulated MAE for one archetype does not mean that class of phone reads real strips well. Those claims wait for the ground truth matrix and physical strip protocol, completed against certified lab results on recorded real phones.",
+      disclaimer: SENSOR_LABEL
+    };
+    sensorBenchmarkCache = result;
+    return JSON.parse(JSON.stringify(result));
   }
 
   /* ---------- Physical strip protocol (proposed, not yet run) ----------
@@ -1464,8 +2046,18 @@
     });
     var kinetics = kineticsGate(samples.kinetics || { mode: "not-recorded" });
     var kineticsRefuses = !!(samples.kinetics && !kinetics.canRead);
-    if (anchor.status === "warn" || qualityGate.status === "warn") confidence = Math.min(confidence, 0.82);
-    if (anchor.status === "fail" || qualityGate.status === "fail" || kineticsRefuses) confidence = Math.min(confidence, 0.34);
+    /* Printed card gate runs before pads are trusted. It is enforced
+       whenever card pixels are supplied, which the scan screen always
+       does for samples and uploads. Inputs without card pixels get a
+       named not measured result instead of a silent pass. */
+    var cardGate = cardQualityGate(samples.card || {
+      sourceKind: samples.cardSourceKind || "not-recorded"
+    });
+    var cardRefuses = cardGate.status === "fail";
+    if (anchor.status === "warn" || qualityGate.status === "warn" ||
+        cardGate.status === "warn") confidence = Math.min(confidence, 0.82);
+    if (anchor.status === "fail" || qualityGate.status === "fail" ||
+        kineticsRefuses || cardRefuses) confidence = Math.min(confidence, 0.34);
     confidence = Math.round(confidence * 1000) / 1000;
 
     var verdict = evaluate({
@@ -1482,6 +2074,18 @@
         retest: kinetics.status === "expired"
           ? "Dip a fresh strip and restart the timer."
           : "Wait for the timer, then photograph and read inside the bottle read window.",
+        limit: LIMIT_TEXT
+      };
+    } else if (cardRefuses) {
+      verdict = {
+        severity: "unclear",
+        statusLabel: "Do not rely on this result",
+        reason: "Printed card gate failed before pads were trusted: " +
+          cardGate.reasons.join(" ") +
+          (qualityGate.status === "fail"
+            ? " Input quality gate also failed: " + qualityGate.reasons.join(" ") : ""),
+        action: cardGate.retake,
+        retest: "Retake now with the printed card lined up in the frame, before deciding anything from this strip.",
         limit: LIMIT_TEXT
       };
     } else if (qualityGate.status === "fail") {
@@ -1512,6 +2116,7 @@
       confidence: confidence,
       calibrationQuality: cal.quality,
       anchor: anchor,
+      cardGate: cardGate,
       qualityGate: qualityGate,
       kinetics: kinetics,
       pipelineVersion: PIPELINE_SPEC.version,
@@ -2363,6 +2968,7 @@
     var areaLabel = area || "Area not saved yet";
     var imageCustody = imageCustodyRecord(data.imageCustody || reading.imageCustody || {});
     var qualityGate = reading.qualityGate || null;
+    var cardGate = reading.cardGate || null;
     var custody = buildChainOfCustody(data, {
       checkedAt: checkedAt || null,
       areaLabel: areaLabel,
@@ -2435,9 +3041,34 @@
         notMeasured: ["exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"],
         tiltNote: INPUT_QUALITY_SPEC.tiltNote
       },
+      printedCardGate: cardGate ? {
+        version: cardGate.version,
+        status: cardGate.status,
+        label: cardGate.label,
+        sourceKind: cardGate.sourceKind,
+        simulated: cardGate.simulated,
+        sourceLabel: cardGate.sourceLabel,
+        checks: cardGate.checks,
+        notMeasured: cardGate.notMeasured,
+        primaryFailure: cardGate.primaryFailure || null,
+        actionPlan: cardGate.actionPlan || [],
+        retake: cardGate.retake || null,
+        honesty: cardGate.honesty
+      } : {
+        version: CARD_QUALITY_SPEC.version,
+        status: "not-recorded",
+        label: "Printed card gate result was not recorded for this check.",
+        sourceKind: "not-recorded",
+        simulated: false,
+        checks: [],
+        notMeasured: ["card-present", "corner-markers", "white-balance-patch", "scale-bar"],
+        honesty: CARD_QUALITY_SPEC.honesty
+      },
       reagentKinetics: reading.kinetics || kineticsGate(data.kinetics || { mode: "not-recorded" }),
       validation: {
         syntheticSpecVersion: "clearwell-synthetic-benchmark/1.0",
+        sensorVarianceVersion: "clearwell-sensor-variance/1.0",
+        sensorVarianceSynthetic: true,
         syntheticOnly: true,
         physicalStripProtocolVersion: PHYSICAL_STRIP_PROTOCOL.version,
         physicalStripProtocolStatus: PHYSICAL_STRIP_PROTOCOL.status,
@@ -2501,6 +3132,14 @@
           (qualityGate.notMeasured.length
             ? " Not measured: " + qualityGate.notMeasured.join(", ") + "." : "")
         : "not recorded for this check."),
+      "Printed card gate: " + (cardGate
+        ? cardGate.label + " " + cardGate.sourceLabel + " Checks: " +
+          cardGate.checks.map(function (c) { return c.label + " " + c.status; }).join(", ") + "." +
+          (cardGate.primaryFailure
+            ? " Card fix, " + cardGate.primaryFailure.fixTitle + ": " +
+              cardGate.primaryFailure.fixSteps.join(" ")
+            : "") + " " + cardGate.honesty
+        : "not recorded for this check. No card claim is made."),
       qualityGate && qualityGate.primaryFailure
         ? "Quality gate fix, " + qualityGate.primaryFailure.fixTitle + ": " +
           qualityGate.primaryFailure.fixSteps.join(" ") +
@@ -2518,7 +3157,7 @@
         ? "Image SHA-256: " + imageCustody.sha256 + " (" + imageCustody.hashedRepresentation +
           ", " + imageCustody.byteLength + " bytes, hashed on device, image not uploaded). The hash spots a changed image file. It does not prove time, place, strip authenticity, or that water is safe."
         : "Image SHA-256: not recorded for this check. No hash is invented here.",
-      "Validation status: synthetic benchmark only (clearwell-synthetic-benchmark/1.0). Physical strip protocol " +
+      "Validation status: synthetic benchmarks only (clearwell-synthetic-benchmark/1.0 and synthetic sensor variance clearwell-sensor-variance/1.0, simulated archetypes, not real phones). Physical strip protocol " +
         PHYSICAL_STRIP_PROTOCOL.version + " is " + PHYSICAL_STRIP_PROTOCOL.status +
         " and ground truth matrix " + GROUND_TRUTH_PROTOCOL.version + " is " +
         GROUND_TRUTH_PROTOCOL.status + ", so no field accuracy is claimed.",
@@ -2565,6 +3204,7 @@
       chainOfCustody: custody,
       imageCustody: imageCustody,
       pipelineVersion: PIPELINE_SPEC.version,
+      cardGate: cardGate,
       qualityGate: qualityGate,
       kinetics: structured.reagentKinetics,
       integrityChecksum: structured.integrity.checksum,
@@ -2587,6 +3227,10 @@
     CHLORINE_SCALE: CHLORINE_SCALE,
     SCALES: SCALES,
     REGIONS: REGIONS,
+    CARD_REGIONS: CARD_REGIONS,
+    CARD_QUALITY_SPEC: CARD_QUALITY_SPEC,
+    cardQualitySpec: cardQualitySpec,
+    cardQualityGate: cardQualityGate,
     CONFIDENCE_FLOOR: CONFIDENCE_FLOOR,
     colourDistance: colourDistance,
     colourForValue: colourForValue,
@@ -2651,6 +3295,10 @@
     BENCHMARK_ILLUMINANTS: BENCHMARK_ILLUMINANTS,
     BENCHMARK_LABEL: BENCHMARK_LABEL,
     syntheticBenchmark: syntheticBenchmark,
+    SENSOR_LABEL: SENSOR_LABEL,
+    SENSOR_DEVICES: SENSOR_DEVICES,
+    SENSOR_LIGHTING: SENSOR_LIGHTING,
+    sensorVarianceBenchmark: sensorVarianceBenchmark,
     labHandoff: labHandoff,
     labHandoffText: labHandoffText,
     labHandoffJson: labHandoffJson,

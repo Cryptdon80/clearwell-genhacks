@@ -78,7 +78,7 @@ test("synthetic illuminant benchmark reports deltaE, TP, FP and refusals honestl
 
 test("calibration specification matches the anchor gate and print scale", () => {
   const spec = core.calibrationSpec();
-  assert.equal(spec.version, "clearwell-calibration/1.0");
+  assert.equal(spec.version, "clearwell-calibration/1.1");
   assert.deepEqual(spec.anchors.white.rgb, core.ANCHOR_TARGETS.white);
   assert.deepEqual(spec.anchors.black.rgb, core.ANCHOR_TARGETS.black);
   assert.deepEqual(spec.geometry.frameRegions, core.REGIONS);
@@ -129,7 +129,7 @@ test("structured JSON lab handoff carries custody chain and verifies", () => {
   assert.deepEqual(json.screening.screenedParameters, ["pH", "free chlorine"]);
   assert.ok(json.screening.parameters.ph.value < 6.5);
   assert.equal(json.screening.parameters.freeChlorine.unit, "mg/L");
-  assert.equal(json.calibration.specVersion, "clearwell-calibration/1.0");
+  assert.equal(json.calibration.specVersion, "clearwell-calibration/1.1");
   assert.deepEqual(json.sample.roundedLocation, {
     lat: 6.52, lng: 3.38, precision: "area only, about 1 km"
   });
@@ -189,9 +189,9 @@ test("review surfaces are wired in the app with print integrity CSS", () => {
   assert.match(html, /Synthetic illuminant benchmark/);
   assert.match(html, /Synthetic benchmark, not field accuracy/);
   assert.match(html, /id="calibration-spec"/);
-  assert.match(html, /clearwell-calibration\/1\.0/);
+  assert.match(html, /clearwell-calibration\/1.1/);
   assert.match(html, /id="print-calibration-card"/);
-  assert.match(html, /Scale check: this bar must measure 50 mm/);
+  assert.match(html, /This bar must measure 50 mm/);
   assert.match(html, /RGB 245, 245, 245/);
   assert.match(html, /RGB 35, 35, 35/);
 

@@ -1913,3 +1913,46 @@ body{
 .quality-checks>li>strong{display:flex;align-items:center;gap:2px}
 .quality-checks>li>strong span{float:none;margin-left:auto;flex:0 0 auto}
 .quality-checks .quality-fix-steps li{padding:0;background:none;border:none;display:list-item;min-width:0}
+
+/* Review 5: printed card quality gate and synthetic sensor variance */
+.overlay .region-marker{border:2px solid rgba(255,226,122,.95);border-radius:4px;box-shadow:0 0 0 1px rgba(4,51,46,.55)}
+.overlay .region-card{border-color:rgba(126,231,196,.95);border-radius:7px}
+.overlay .region-card span{top:auto;bottom:-24px;font-size:.66rem;padding:2px 6px}
+.calibration-card{position:relative;padding:36px 32px}
+.card-marker{position:absolute;width:8mm;height:8mm;max-width:22px;max-height:22px;background:rgb(20,20,20);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.marker-tl{top:8px;left:8px}.marker-tr{top:8px;right:8px}
+.marker-bl{bottom:8px;left:8px}.marker-br{bottom:8px;right:8px}
+.patch-grey i{background:rgb(128,128,128);width:24mm;height:12mm}
+.scale-bar{display:flex;width:50mm;max-width:100%;height:6mm;background:none;border:1.5px solid #063f3a}
+.scale-bar i{flex:1 1 0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.scale-bar i:nth-child(odd){background:rgb(35,35,35)}
+.scale-bar i:nth-child(even){background:rgb(245,245,245)}
+.sensor-chart{margin-top:16px;padding:16px;border-radius:18px;background:rgba(255,255,255,.85);border:1px solid rgba(6,63,58,.13);display:grid;gap:14px;min-width:0}
+.sensor-chart-row{display:grid;gap:7px;min-width:0}
+.sensor-chart-label{font-weight:850;color:#063f3a}
+.sensor-bars{display:grid;gap:5px;min-width:0}
+.sensor-bar-row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;min-width:0}
+.sensor-bar-row i{font-style:normal;font-size:.82rem;font-weight:800;color:#33524b;white-space:nowrap}
+.sensor-track{display:block;height:20px;border-radius:8px;background:rgba(6,63,58,.10);overflow:hidden;min-width:0}
+.sensor-bar{display:block;height:100%;border-radius:8px;min-width:8px;max-width:100%}
+.sensor-bar-ph{background:linear-gradient(90deg,#0e7c6b,#2aa198)}
+.sensor-bar-cl{background:linear-gradient(90deg,#b45309,#e08a00)}
+.sensor-chart-note{font-size:.92rem;color:#49665f!important}
+.sensor-table{min-width:760px}
+.sensor-table small{color:#49665f;font-weight:600}
+@media(max-width:760px){
+  .calibration-card{padding:32px 26px}
+  .sensor-chart{padding:14px}
+  .sensor-bar-row{grid-template-columns:132px 1fr}
+}
+@media print{
+  body.printing-calibration .calibration-card{padding:14mm}
+  body.printing-calibration .card-marker{width:8mm;height:8mm;max-width:none;max-height:none}
+  body.printing-calibration .marker-tl{top:3mm;left:3mm}
+  body.printing-calibration .marker-tr{top:3mm;right:3mm}
+  body.printing-calibration .marker-bl{bottom:3mm;left:3mm}
+  body.printing-calibration .marker-br{bottom:3mm;right:3mm}
+  body.printing-calibration .patch-grey i{width:24mm;height:12mm;max-width:none;max-height:none}
+  body.printing-calibration .scale-bar{width:50mm;height:6mm}
+  .card-marker,.scale-bar i,.patch-grey i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

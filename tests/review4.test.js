@@ -282,7 +282,7 @@ test("lab handoff carries kinetics, gate fix and ground truth status", () => {
     date: "2026-12-23T08:00:00.000Z"
   });
   const json = sheet.json;
-  assert.equal(json.pipeline.version, "clearwell-pipeline/3.1");
+  assert.equal(json.pipeline.version, "clearwell-pipeline/3.2");
   assert.equal(json.reagentKinetics.status, "attested-unverified");
   assert.equal(json.reagentKinetics.requiredSeconds, 45);
   assert.match(json.reagentKinetics.honesty, /cannot verify/);
@@ -305,7 +305,7 @@ test("lab handoff carries kinetics, gate fix and ground truth status", () => {
 
 test("pipeline names kinetics and quality gate stages", () => {
   const pipeline = core.pipelineSpec();
-  assert.equal(pipeline.version, "clearwell-pipeline/3.1");
+  assert.equal(pipeline.version, "clearwell-pipeline/3.2");
   const stages = Object.fromEntries(pipeline.stages.map((s) => [s.id, s.version]));
   assert.equal(stages["reagent-kinetics-timer"], "clearwell-reagent-kinetics/1.0");
   assert.equal(stages["input-quality-gate"], "clearwell-input-quality/1.1");
@@ -327,7 +327,7 @@ test("review 4 surfaces are wired in the app", () => {
   assert.match(html, /ground truth protocol matrix/);
   assert.match(html, /3 phones, 2 lighting/);
   assert.match(html, /MAE and Bland Altman planned/);
-  assert.match(html, /clearwell-pipeline\/3\.1/);
+  assert.match(html, /clearwell-pipeline\/3.2/);
 
   assert.match(app, /core\.kineticsGate/);
   assert.match(app, /core\.kineticsSpec\(\)/);

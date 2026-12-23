@@ -250,7 +250,7 @@
         <p class="benchmark-loading">Running the synthetic benchmark on this device.</p>
       </div>
       <p class="benchmark-method">Warning means caution or poor. TP, FP, TN and FN count accepted synthetic cases only. Refusals are counted separately, so a dark photo cannot hide inside the accuracy numbers. Real accuracy still needs field testing with the exact local strip brand and certified lab comparison.</p>
-      <p class="benchmark-method"><a href="#spec">Open the synthetic spec page</a> for the full reproducible specification, what it does not test, the ground truth protocol matrix (known standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), and the physical strip protocol that must run before any field accuracy claim. That matrix is not yet run, so no field accuracy is claimed.</p>
+      <p class="benchmark-method"><a href="#spec">Open the synthetic spec page</a> for the full reproducible specification, what it does not test, the <strong>SYNTHETIC sensor variance benchmark</strong> (simulated phone archetypes across generated lighting, MAE and variance, not real phones), the ground truth protocol matrix (known standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), and the physical strip protocol that must run before any field accuracy claim. That matrix is not yet run, so no field accuracy is claimed.</p>
     </section>
 
     <div class="limit-band" role="note" data-reveal>
@@ -264,7 +264,7 @@
     <div class="screen-head">
       <p class="eyebrow">Step 1 of 2</p>
       <h1 id="scan-title">Line up the strip</h1>
-      <p class="lede">Pick a sample strip to see the full flow, or dip a real strip, start the reagent timer, and upload your photo inside this frame when it opens. The white and black squares are calibration anchors with known reference colours. They check the light and correct colour before any pad is read.</p>
+      <p class="lede">Pick a sample strip to see the full flow, or dip a real strip, start the reagent timer, and upload your photo inside this frame when it opens. The printed reference card is checked first: card present, four corner markers, white and grey white balance patches, and the segmented scale bar. Only then are pads read. Sample strips are simulated and labelled as such.</p>
     </div>
 
     <div class="scan-layout">
@@ -313,6 +313,26 @@
           <p class="kinetics-honesty">Honest limit: the timer proves only that time elapsed in the app after you said you dipped. It cannot verify the dip moment, strip brand, expiry, temperature, or when an uploaded photo was taken. Screening pH and free chlorine only, never proof that water is safe.</p>
         </section>
 
+
+        <section class="quality-gate card-gate" id="card-gate" aria-labelledby="card-gate-title" data-gate-status="waiting">
+          <div class="quality-gate-head">
+            <div>
+              <p class="eyebrow">Printed card quality gate</p>
+              <h2 id="card-gate-title">Reference card checked before any pad is read.</h2>
+              <p>Gate <strong>clearwell-card-quality/1.0</strong>, pipeline <strong>clearwell-pipeline/3.2</strong>. Card present, all four corner markers dark in their boxes, white and grey white balance patches ordering correctly, and five scale segments alternating. A failed gate refuses the verdict with ordered fix steps. The photo check confirms pattern and alignment. It cannot measure millimetres in a photo or certify a home printed card, so measure the 50 mm bar with a ruler after printing. Sample strips run these checks on drawn pixels and are labelled simulated, not a printed card.</p>
+            </div>
+            <span class="quality-gate-badge" id="card-gate-badge">Waiting for a photo</span>
+          </div>
+          <ul class="quality-checks" id="card-checks" aria-live="polite">
+            <li><strong>Card present</strong><span>Waiting. White and black pattern must be readable.</span></li>
+            <li><strong>Corner markers</strong><span>Waiting. All four black corner squares must sit in their boxes.</span></li>
+            <li><strong>White balance patches</strong><span>Waiting. Grey must sit between black and white.</span></li>
+            <li><strong>Scale bar</strong><span>Waiting. Five segments must alternate. Ruler check on paper still stands.</span></li>
+          </ul>
+          <div class="quality-fix" id="card-fix" aria-live="polite" hidden></div>
+          <p class="quality-gate-note" id="card-gate-note">Choose a sample strip or upload a photo. The card gate runs on this device before reading. Screening pH and free chlorine only, never proof that water is safe.</p>
+        </section>
+
         <section class="anchor-panel" id="anchor-panel" aria-labelledby="anchor-title">
           <div class="anchor-head">
             <span class="anchor-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>
@@ -335,7 +355,7 @@
             <div>
               <p class="eyebrow">Input quality gate</p>
               <h2 id="quality-gate-title">Glare, tilt and exposure checked before pads are trusted.</h2>
-              <p>Gate <strong>clearwell-input-quality/1.1</strong>, pipeline <strong>clearwell-pipeline/3.1</strong>. A failed gate refuses the verdict and gives ordered fix steps for that exact failure, naming the darkest corner or the worst pad where the pixels show it. Tilt is a brightness proxy from the anchor quadrants. No corner markers are detected and no tilt angle is claimed.</p>
+              <p>Gate <strong>clearwell-input-quality/1.1</strong>, pipeline <strong>clearwell-pipeline/3.2</strong>. A failed gate refuses the verdict and gives ordered fix steps for that exact failure, naming the darkest corner or the worst pad where the pixels show it. Tilt is a brightness proxy from the anchor quadrants. Corner markers are checked separately by the printed card gate, and no tilt angle is claimed.</p>
             </div>
             <span class="quality-gate-badge" id="quality-gate-badge">Waiting for a photo</span>
           </div>
@@ -353,13 +373,15 @@
           <div class="calibration-spec-head">
             <div>
               <p class="eyebrow">Calibration specification</p>
-              <h2 id="calibration-spec-title">One card spec. Print it, measure it, then trust the anchor gate.</h2>
-              <p>Spec <strong>clearwell-calibration/1.0</strong>. White anchor target RGB 245, 245, 245. Black anchor target RGB 35, 35, 35. Each patch prints at 24 mm square on matte paper, with a 50 mm scale check bar. Home and shop printers vary, so a printed card is not certified. The anchor check refuses a bad card or bad light instead of forcing a reading.</p>
+              <h2 id="calibration-spec-title">One card spec. Print it, measure it, then pass the card gate.</h2>
+              <p>Spec <strong>clearwell-calibration/1.1</strong> with printed card gate <strong>clearwell-card-quality/1.0</strong>. White anchor target RGB 245, 245, 245, black anchor RGB 35, 35, 35, each 24 mm square, neutral grey white balance patch RGB 128, 128, 128, four black corner markers at 8 mm, and a five segment scale bar at 10 mm per segment, 50 mm total, on matte paper. Home and shop printers vary, so a printed card is not certified. The card gate refuses a missing, cropped, faded or misaligned card before pads are read.</p>
             </div>
             <button class="btn btn-ghost" id="print-calibration-card" type="button">Print calibration card</button>
           </div>
           <ul class="spec-grid" aria-label="Calibration specification summary">
-            <li><strong>Print scale</strong><span>100 percent actual size. No fit to page. Scale bar must measure 50 mm.</span></li>
+            <li><strong>Print scale</strong><span>100 percent actual size. No fit to page. Five segment scale bar must measure 50 mm with a ruler.</span></li>
+            <li><strong>Corner markers</strong><span>Four solid black 8 mm squares. All four must sit in their frame boxes or the verdict is refused.</span></li>
+            <li><strong>White balance</strong><span>White and grey neutral patches. Grey must read between black and white in the photo.</span></li>
             <li><strong>Paper</strong><span>Matte white paper or card. No gloss, lamination or textured stock.</span></li>
             <li><strong>Capture</strong><span>Bright, even, diffuse light. Phone parallel, strip and card flat in one plane.</span></li>
             <li><strong>Anchor gate</strong><span>Fail below white mean 80, contrast 50, above black mean 120, or colour cast above 115. No verdict on fail.</span></li>
@@ -367,19 +389,24 @@
             <li><strong>Replace</strong><span>Replace the card if it fades, gets wet, creases or stains.</span></li>
           </ul>
           <div class="calibration-card" id="calibration-card-print" aria-label="Printable calibration card preview">
+            <span class="card-marker marker-tl" aria-hidden="true"></span>
+            <span class="card-marker marker-tr" aria-hidden="true"></span>
+            <span class="card-marker marker-bl" aria-hidden="true"></span>
+            <span class="card-marker marker-br" aria-hidden="true"></span>
             <div class="calibration-card-head">
               <strong>ClearWell calibration card</strong>
-              <span>clearwell-calibration/1.0</span>
+              <span>clearwell-calibration/1.1</span>
             </div>
             <div class="calibration-patches">
               <span class="calibration-patch patch-white"><i></i><b>White anchor</b><small>RGB 245, 245, 245. 24 mm</small></span>
               <span class="calibration-patch patch-black"><i></i><b>Black anchor</b><small>RGB 35, 35, 35. 24 mm</small></span>
+              <span class="calibration-patch patch-grey"><i></i><b>Grey white balance</b><small>RGB 128, 128, 128. 24 by 12 mm</small></span>
             </div>
-            <div class="scale-check" aria-label="Scale check bar, 50 millimetres when printed at 100 percent">
-              <span class="scale-bar"></span>
-              <small>Scale check: this bar must measure 50 mm after printing at 100 percent. If it does not, reprint. Do not use fit to page.</small>
+            <div class="scale-check" aria-label="Segmented scale bar, five 10 millimetre segments, 50 millimetres total when printed at 100 percent">
+              <span class="scale-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <small>Scale check: five segments, 10 mm each. This bar must measure 50 mm after printing at 100 percent. Measure it with a ruler. If it does not, reprint. Do not use fit to page. Corner markers are the four black 8 mm squares.</small>
             </div>
-            <p class="calibration-card-note">Place the strip on the left and this card on the right, white above black, inside the frame boxes. Screening pH and free chlorine only. Never proof that water is safe.</p>
+            <p class="calibration-card-note">Place the strip on the left and this card on the right, white above black, grey patch and scale bar below, all four corner markers inside their frame boxes. Screening pH and free chlorine only. Never proof that water is safe.</p>
           </div>
         </section>
         <div class="scan-reel" id="scan-reel" hidden>
@@ -457,12 +484,12 @@
   <!-- SPEC -->
   <section class="screen" id="screen-spec" aria-labelledby="spec-title" hidden>
     <div class="screen-head">
-      <p class="eyebrow">Synthetic spec page and ground truth matrix</p>
+      <p class="eyebrow">Synthetic spec page, sensor variance and ground truth matrix</p>
       <h1 id="spec-title">What the numbers mean, and what they do not.</h1>
-      <p class="lede"><strong>Synthetic benchmark, not field accuracy.</strong> This page publishes the full reproducible synthetic specification, the ground truth protocol matrix (known lab verified standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), the physical strip protocol, and the pipeline and image custody versions. The ground truth matrix is <strong>not yet run</strong>, so no field accuracy is claimed. Screening only, never proof that water is safe.</p>
+      <p class="lede"><strong>Synthetic benchmarks, not field accuracy.</strong> This page publishes the full reproducible synthetic illuminant specification, the <strong>SYNTHETIC sensor variance benchmark</strong> across simulated phone archetypes and generated lighting with MAE and variance, the printed card quality gate, the ground truth protocol matrix (known lab verified standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), the physical strip protocol, and the pipeline and image custody versions. No real phone was tested. The ground truth matrix is <strong>not yet run</strong>, so no field accuracy is claimed. Screening only, never proof that water is safe.</p>
     </div>
     <div id="spec-root" aria-live="polite">
-      <p class="benchmark-loading">Loading the synthetic specification, ground truth protocol matrix and physical strip protocol.</p>
+      <p class="benchmark-loading">Loading the synthetic specification, SYNTHETIC sensor variance benchmark, ground truth protocol matrix and physical strip protocol.</p>
     </div>
     <div class="limit-band" role="note">
       <strong>Claim gate.</strong>
