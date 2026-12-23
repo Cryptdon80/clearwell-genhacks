@@ -35,15 +35,93 @@
       if (window.innerWidth >= 900 && menuIsOpen()) setMenu(false);
     });
   }
-  if (window.matchMedia) {
-    var scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    var onScheme = function (e) {
-      var saved = null;
-      try { saved = localStorage.getItem(THEME_KEY); } catch (err) {}
-      if (saved !== "dark" && saved !== "light") applyTheme(e.matches ? "dark" : "light", false);
-    };
-    if (scheme.addEventListener) scheme.addEventListener("change", onScheme);
-  }
+  /* Light mode only. No theme toggle, no dark scheme listener. */
+
+  /* ---------- Live home: typing hero, scroll reveal, sticky notes ---------- */
+  var reducedMotion = !!(window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  (function typingHero() {
+    var el = $("#typing-text");
+    if (!el) return;
+    var phrases = [
+      "Read the strip.",
+      "Stamp the proof.",
+      "Warn the street.",
+      "Retest on time."
+    ];
+    el.textContent = phrases[0];
+    if (reducedMotion) return;
+    var phrase = 0, chars = phrases[0].length, deleting = false, timer = null, heroVisible = true;
+    function tick() {
+      if (document.hidden || !heroVisible) { timer = setTimeout(tick, 600); return; }
+      var current = phrases[phrase];
+      if (!deleting && chars === current.length) {
+        deleting = true;
+        timer = setTimeout(tick, 1700);
+        return;
+      }
+      if (deleting && chars === 0) {
+        deleting = false;
+        phrase = (phrase + 1) % phrases.length;
+        timer = setTimeout(tick, 320);
+        return;
+      }
+      chars += deleting ? -1 : 1;
+      el.textContent = phrases[phrase].slice(0, chars);
+      timer = setTimeout(tick, deleting ? 30 : 62);
+    }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        heroVisible = entries[0].isIntersecting;
+      }, { threshold: 0.15 }).observe(el);
+    }
+    timer = setTimeout(tick, 1500);
+  })();
+
+  (function scrollReveal() {
+    var items = Array.prototype.slice.call(document.querySelectorAll("[data-reveal]"));
+    if (!items.length) return;
+    if (reducedMotion || !("IntersectionObserver" in window)) return;
+    items = items.filter(function (item, i) {
+      /* Anything already in view stays fully visible. Only
+         below-fold items start hidden and reveal on scroll. */
+      if (item.getBoundingClientRect().top < window.innerHeight * 0.92) return false;
+      item.style.setProperty("--reveal-delay", ((i % 4) * 90) + "ms");
+      item.classList.add("reveal-init");
+      return true;
+    });
+    if (!items.length) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var item = entry.target;
+        io.unobserve(item);
+        item.classList.add("is-visible");
+        /* Clear reveal classes after the animation so hover float
+           is never delayed by the stagger. */
+        setTimeout(function () {
+          item.classList.remove("reveal-init", "is-visible");
+          item.style.removeProperty("--reveal-delay");
+        }, 1150);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    items.forEach(function (item) { io.observe(item); });
+  })();
+
+  (function stickyNotes() {
+    var track = $("#notes-track");
+    var prev = $("#notes-prev");
+    var next = $("#notes-next");
+    if (!track || !prev || !next) return;
+    function step(direction) {
+      var card = track.querySelector(".sticky-note");
+      var amount = card ? card.offsetWidth + 20 : 320;
+      track.scrollBy({ left: direction * amount, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+    prev.addEventListener("click", function () { step(-1); });
+    next.addEventListener("click", function () { step(1); });
+  })();
 
 
   /* ---------- Sample strips ----------

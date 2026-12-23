@@ -50,7 +50,7 @@
     <div class="hero">
       <div class="hero-copy">
         <p class="hero-pill"><span class="hero-pill-avatars" aria-hidden="true"><i class="hero-avatar hero-avatar-a"></i><i class="hero-avatar hero-avatar-b"></i><i class="hero-avatar hero-avatar-c"></i></span><span>Strip screening &middot; proof stamped &middot; live demo</span></p>
-        <h1 id="home-title">Families drink from wells they cannot test. <span class="hero-highlight">Read the strip. Stamp the proof.</span></h1>
+        <h1 id="home-title"><span class="sr-only">Families drink from wells they cannot test. Read the strip. Stamp the proof.</span><span aria-hidden="true">Families drink from wells they cannot test. <span class="hero-highlight"><span class="typing-text" id="typing-text">Read the strip.</span><span class="typing-caret"></span></span></span></h1>
         <p class="lede">ClearWell reads a basic water test strip from a phone photo, explains the result in plain words, and helps your area spot repeated warnings. It screens. It never claims water is safe.</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-hero" href="#scan">Check water <span class="btn-arrow" aria-hidden="true">&#8594;</span></a>
@@ -86,8 +86,15 @@
       </div>
     </div>
 
+    <ul class="stat-cards" aria-label="ClearWell at a glance">
+      <li class="stat-card stat-mint" data-reveal><strong>2 pads</strong><span>pH and free chlorine, read from one phone photo</span></li>
+      <li class="stat-card stat-sky" data-reveal><strong>1 action</strong><span>one status, one reason, one clear next step</span></li>
+      <li class="stat-card stat-amber" data-reveal><strong>Under 1 min</strong><span>run a sample strip through the live demo</span></li>
+      <li class="stat-card stat-violet" data-reveal><strong>0 accounts</strong><span>no login needed, checks stay under an area label</span></li>
+    </ul>
+
     <section class="showcase" aria-labelledby="showcase-title">
-      <div class="showcase-head">
+      <div class="showcase-head" data-reveal>
         <div>
           <p class="eyebrow">See it working</p>
           <h2 id="showcase-title">Four ways ClearWell makes a strip impossible to ignore.</h2>
@@ -95,7 +102,7 @@
         <p class="showcase-note"><strong>Try the live demo in under a minute.</strong> Choose a feature and ClearWell runs a sample strip straight to the result. No account needed.</p>
       </div>
       <div class="showcase-grid">
-        <article class="showcase-card showcase-xray">
+        <article data-reveal class="showcase-card showcase-xray">
           <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.5h12l-1.2 15.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6 3.5Z"/><path d="M6.7 8.5c1.8-1 3.5 1 5.3 0s3.5 1 5.3 0"/><path d="M9.5 17.5c.8-3.2.4-5.5 1.2-8M14.8 17.5c-.8-3.2-.4-5.5-1.2-8"/></svg></span>
           <p class="showcase-kicker">Invisible Glass</p>
           <h3>X-Ray Reveal</h3>
@@ -103,7 +110,7 @@
           <div class="showcase-visual visual-glass" aria-hidden="true"><span></span><span></span><span></span></div>
           <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="reveal">Try demo</button>
         </article>
-        <article class="showcase-card showcase-welltone">
+        <article data-reveal class="showcase-card showcase-welltone">
           <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg></span>
           <p class="showcase-kicker">Welltone</p>
           <h3>Waterprint</h3>
@@ -111,7 +118,7 @@
           <div class="showcase-visual visual-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
           <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="waterprint">Try demo</button>
         </article>
-        <article class="showcase-card showcase-reel">
+        <article data-reveal class="showcase-card showcase-reel">
           <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></span>
           <p class="showcase-kicker">Reaction Reel</p>
           <h3>Bloom, then freeze</h3>
@@ -119,7 +126,7 @@
           <div class="showcase-visual visual-reel" aria-hidden="true"><span class="visual-pad visual-pad-ph"></span><span class="visual-pad visual-pad-cl"></span></div>
           <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="caution" data-demo-target="reaction-reel" data-demo-action="replay">Try demo</button>
         </article>
-        <article class="showcase-card showcase-passport">
+        <article data-reveal class="showcase-card showcase-passport">
           <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.8h12a1 1 0 0 1 1 1v15.4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="10" r="3.2"/><path d="M8.5 17.2c1-1.2 6-1.2 7 0"/></svg></span>
           <p class="showcase-kicker">Well Passport</p>
           <h3>A memory for every well</h3>
@@ -131,15 +138,39 @@
     </section>
 
 
+    <section class="notes" aria-labelledby="notes-title" data-reveal>
+      <div class="notes-head">
+        <div>
+          <p class="eyebrow">Pinned to the board</p>
+          <h2 id="notes-title">Notes from the water point.</h2>
+        </div>
+        <div class="notes-controls">
+          <button class="notes-btn" id="notes-prev" type="button" aria-label="Previous notes"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 5.5-6 6.5 6 6.5"/></svg></button>
+          <button class="notes-btn" id="notes-next" type="button" aria-label="Next notes"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9.5 5.5 6 6.5-6 6.5"/></svg></button>
+        </div>
+      </div>
+      <div class="notes-track" id="notes-track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Sticky notes: people, warnings and limits">
+        <article class="sticky-note note-yellow"><span class="note-tag">Parent</span><h3>Amina checks first</h3><p>Before the children drink from the compound well, she needs one clear action, not a chart.</p></article>
+        <article class="sticky-note note-pink"><span class="note-tag">Warning, sample data</span><h3>School gate area</h3><p>3 warnings this week on the board. Repeated warnings are the signal to act on.</p></article>
+        <article class="sticky-note note-sky"><span class="note-tag">School caretaker</span><h3>Mr Bello stamps it</h3><p>Every check goes into the Well Passport, so parents can see the history themselves.</p></article>
+        <article class="sticky-note note-mint"><span class="note-tag">Neighbour</span><h3>Chidi confirms</h3><p>He sees the warning, confirms it from the next street, and knows when the retest is due.</p></article>
+        <article class="sticky-note note-lavender"><span class="note-tag">Honest limit</span><h3>A strip is not a lab</h3><p>It cannot detect bacteria, viruses, lead or many chemicals. Screening only, never proof water is safe.</p></article>
+        <article class="sticky-note note-peach"><span class="note-tag">Failure path</span><h3>Bad photo? Refused.</h3><p>Dark or blurred gets no verdict and no invented number. ClearWell asks for a retake.</p></article>
+        <article class="sticky-note note-mint"><span class="note-tag">Well Passport</span><h3>Every well remembers</h3><p>Checks, confirmations, stamps and retest countdowns build one water point story.</p></article>
+        <article class="sticky-note note-yellow"><span class="note-tag">Next step</span><h3>Retest on time</h3><p>Treat, wait, retest. The countdown keeps the follow up from being forgotten.</p></article>
+      </div>
+      <p class="notes-hint">Swipe or use the arrows. Sample warnings are labelled sample data.</p>
+    </section>
+
     <section class="counter" aria-labelledby="counter-title">
       <p class="eyebrow mono">Step up to the water counter</p>
       <h2 id="counter-title">Pick a person. Run their check.</h2>
       <div class="persona-grid">
-        <article class="persona-slip"><span class="mono">01 / Parent</span><h3>Amina, compound well</h3><p>Checks before the children drink. Needs one clear action, not a chart.</p><button class="btn btn-primary" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="reveal">Run Amina demo</button></article>
-        <article class="persona-slip"><span class="mono">02 / School caretaker</span><h3>Mr Bello, school gate</h3><p>Stamps every check into the Well Passport so parents can see the history.</p><button class="btn btn-primary" type="button" data-demo-sample="caution" data-demo-target="save-form" data-demo-action="passport">Run caretaker demo</button></article>
-        <article class="persona-slip"><span class="mono">03 / Neighbour</span><h3>Chidi, next street</h3><p>Sees the warning, confirms it, and knows when the retest is due.</p><a class="btn btn-ghost" href="#map">Open warning board</a></article>
+        <article class="persona-slip" data-reveal><span class="mono">01 / Parent</span><h3>Amina, compound well</h3><p>Checks before the children drink. Needs one clear action, not a chart.</p><button class="btn btn-primary" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="reveal">Run Amina demo</button></article>
+        <article class="persona-slip" data-reveal><span class="mono">02 / School caretaker</span><h3>Mr Bello, school gate</h3><p>Stamps every check into the Well Passport so parents can see the history.</p><button class="btn btn-primary" type="button" data-demo-sample="caution" data-demo-target="save-form" data-demo-action="passport">Run caretaker demo</button></article>
+        <article class="persona-slip" data-reveal><span class="mono">03 / Neighbour</span><h3>Chidi, next street</h3><p>Sees the warning, confirms it, and knows when the retest is due.</p><a class="btn btn-ghost" href="#map">Open warning board</a></article>
       </div>
-      <div class="board-slip">
+      <div class="board-slip" data-reveal>
         <div class="board-head"><span class="mono">Area warning board</span><span class="mono">Sample data</span></div>
         <ol class="warning-board">
           <li><b>1</b><span>School gate area</span><i></i><strong>3 warnings</strong></li>
@@ -147,7 +178,7 @@
           <li><b>3</b><span>Market borehole</span><i></i><strong>Retest due</strong></li>
         </ol>
       </div>
-      <div class="failure-slip">
+      <div class="failure-slip" data-reveal>
         <span class="mono">Failure path, shown on purpose</span>
         <h3>Bad photo? ClearWell refuses.</h3>
         <p>Dark, blurred or uneven light gets no verdict and no invented number. It asks for a retake. That refusal is part of the product.</p>
@@ -155,24 +186,24 @@
       </div>
     </section>
     <div class="steps" aria-label="How ClearWell works">
-      <article class="step">
+      <article class="step" data-reveal>
         <span class="step-num">1</span>
         <h2>Photograph the strip</h2>
         <p>Place the strip beside the calibration card and line it up in the frame. ClearWell corrects for the light first, then reads each pad.</p>
       </article>
-      <article class="step">
+      <article class="step" data-reveal>
         <span class="step-num">2</span>
         <h2>Get one clear action</h2>
         <p>Looks within strip range, treat and retest, or do not rely on this result. One status, one reason, one next step.</p>
       </article>
-      <article class="step">
+      <article class="step" data-reveal>
         <span class="step-num">3</span>
         <h2>Stamp the Well Passport</h2>
         <p>Save the check under an area label. Neighbours can confirm it, the retest countdown starts, and repeated warnings become a hotspot others can act on.</p>
       </article>
     </div>
 
-    <section class="passport-preview" aria-labelledby="passport-preview-title">
+    <section data-reveal class="passport-preview" aria-labelledby="passport-preview-title">
       <div>
         <p class="eyebrow">The memorable part</p>
         <h2 id="passport-preview-title">A strip is a moment. A Well Passport is the story.</h2>
@@ -182,7 +213,7 @@
       <div id="passport-home"></div>
     </section>
 
-    <div class="limit-band" role="note">
+    <div class="limit-band" role="note" data-reveal>
       <strong>What ClearWell cannot do.</strong>
       <span>A strip cannot detect bacteria, viruses, lead or many chemicals. ClearWell is a screening aid, not a lab. Repeated warnings should go to a certified lab test.</span>
     </div>
