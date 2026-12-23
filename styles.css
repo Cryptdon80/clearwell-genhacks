@@ -889,8 +889,7 @@ body, .topbar, .step, .hero-card, .sample-card, .result-banner, .reading-card,
 .board-slip,.failure-slip{padding:22px;margin-top:16px}.board-head{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
 .warning-board{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:12px}.warning-board li{display:flex;align-items:center;gap:12px}.warning-board b{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--teal-700);color:#fff}.warning-board i{flex:1;border-bottom:2px dotted var(--line)}
 .failure-slip{border-style:dashed}.failure-slip h3{margin:10px 0}.failure-slip p{color:var(--muted);margin-bottom:16px}
-.passport-card{position:relative;background:#fffdf4!important;color:#17332d;border-radius:6px 6px 0 0;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),97% 100%,94% calc(100% - 10px),91% 100%,88% calc(100% - 10px),85% 100%,82% calc(100% - 10px),79% 100%,76% calc(100% - 10px),73% 100%,70% calc(100% - 10px),67% 100%,64% calc(100% - 10px),61% 100%,58% calc(100% - 10px),55% 100%,52% calc(100% - 10px),49% 100%,46% calc(100% - 10px),43% 100%,40% calc(100% - 10px),37% 100%,34% calc(100% - 10px),31% 100%,28% calc(100% - 10px),25% 100%,22% calc(100% - 10px),19% 100%,16% calc(100% - 10px),13% 100%,10% calc(100% - 10px),7% 100%,4% calc(100% - 10px),0 100%)}
-.passport-card *{color:inherit}
+.passport-card{position:relative;background:#fffdf4;color:#17332d;border-radius:6px 6px 0 0;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),97% 100%,94% calc(100% - 10px),91% 100%,88% calc(100% - 10px),85% 100%,82% calc(100% - 10px),79% 100%,76% calc(100% - 10px),73% 100%,70% calc(100% - 10px),67% 100%,64% calc(100% - 10px),61% 100%,58% calc(100% - 10px),55% 100%,52% calc(100% - 10px),49% 100%,46% calc(100% - 10px),43% 100%,40% calc(100% - 10px),37% 100%,34% calc(100% - 10px),31% 100%,28% calc(100% - 10px),25% 100%,22% calc(100% - 10px),19% 100%,16% calc(100% - 10px),13% 100%,10% calc(100% - 10px),7% 100%,4% calc(100% - 10px),0 100%)}
 .btn-primary{background:var(--teal-700)}
 
 /* Map and passport premium theme fix */
@@ -921,3 +920,28 @@ body, .topbar, .step, .hero-card, .sample-card, .result-banner, .reading-card,
 :root[data-theme="dark"] .map-card{background:linear-gradient(150deg,#102e29,#081b17)}
 :root[data-theme="dark"] .map-svg-wrap svg{filter:brightness(.82) saturate(1.15) hue-rotate(4deg)}
 @media(max-width:560px){.passport-card{padding:20px}.passport-head{gap:12px}.passport-seal{width:70px;height:70px}.passport-stats{grid-template-columns:repeat(3,1fr);gap:8px}.passport-stats div{padding:11px 9px}.passport-stats strong{font-size:1rem}.passport-stats span{font-size:.76rem;line-height:1.25;display:block}.passport-stamp{font-size:.82rem;padding:7px 10px}}
+
+/* Well Passport dark: no cream anywhere, every inner element dark gradient */
+:root[data-theme="dark"] .passport-preview{background:linear-gradient(150deg,#0d2b25,#081b17 60%,#12291f);border-color:#2a4a44;color:#eefaf5}
+:root[data-theme="dark"] .passport-card{background:linear-gradient(150deg,#14453a,#0b2722 52%,#1a3524)!important;color:#eefaf5!important;border:1px solid #35705f;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+:root[data-theme="dark"] .passport-card .result-kicker{color:#7fe7c4!important}
+:root[data-theme="dark"] .passport-head h3,:root[data-theme="dark"] .passport-card>h3{color:#f7fffb!important}
+:root[data-theme="dark"] .passport-head p,:root[data-theme="dark"] .passport-card>p,:root[data-theme="dark"] .passport-limit{color:#c4ddd4!important}
+:root[data-theme="dark"] .passport-seal{background:linear-gradient(145deg,#14532d,#0e4a3f 55%,#7a5a12);color:#d9ffe9;border-color:#63d6ae}
+:root[data-theme="dark"] .passport-seal span{color:#ffffff!important}
+:root[data-theme="dark"] .passport-seal small{color:#c9f5df!important}
+:root[data-theme="dark"] .passport-stats div{border:1px solid #35705f;color:#eefaf5}
+:root[data-theme="dark"] .passport-stats div:nth-child(1){background:linear-gradient(145deg,#4a211b,#2a1713)}
+:root[data-theme="dark"] .passport-stats div:nth-child(2){background:linear-gradient(145deg,#17452f,#0f2c20)}
+:root[data-theme="dark"] .passport-stats div:nth-child(3){background:linear-gradient(145deg,#4a3510,#2c2110)}
+:root[data-theme="dark"] .passport-stats strong{color:#ffffff!important}
+:root[data-theme="dark"] .passport-stats span{color:#c4ddd4!important}
+:root[data-theme="dark"] .passport-timeline li{border-top-color:#2f5c50;background:linear-gradient(90deg,rgba(62,201,167,.08),transparent);border-radius:0 12px 12px 0}
+:root[data-theme="dark"] .passport-timeline li::before{background:#3d7a68}
+:root[data-theme="dark"] .passport-timeline .dot{box-shadow:0 0 0 5px #0d2f28}
+:root[data-theme="dark"] .passport-timeline strong{color:#f7fffb!important}
+:root[data-theme="dark"] .passport-timeline small{color:#bcd8ce!important}
+:root[data-theme="dark"] .passport-chip{background:linear-gradient(145deg,#123a33,#0b2722);color:#dff5ec;border-color:#35705f}
+:root[data-theme="dark"] .passport-chip.active{background:linear-gradient(145deg,#0e9f8a,#0a5c53);color:#ffffff;border-color:#63d6ae}
+:root[data-theme="dark"] .water-slip{background:linear-gradient(145deg,#123a33,#0b2722);color:#eefaf5;border-color:#35705f}
+:root[data-theme="dark"] .water-slip i{border-bottom-color:#4a8574}
