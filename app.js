@@ -141,6 +141,11 @@
       clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/>',
       stamp: '<path d="M9 21h6M5 21h14"/><path d="M7.5 17.5h9v-2.2a2 2 0 0 0-2-2h-.7V9.6a2.3 2.3 0 1 0-3.6 0v3.7h-.7a2 2 0 0 0-2 2v2.2Z"/>',
       droplet: '<path d="M12 3.2s6.2 6.7 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.3 6.2-11 6.2-11Z"/><path d="m9.2 14.2 2 2 3.8-4"/>',
+      replay: '<path d="M4.5 9a8 8 0 1 1-1 6"/><path d="M4 4.5V9h4.5"/>',
+      play: '<path d="M8 5.5v13l11-6.5-11-6.5Z"/>',
+      pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+      film: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/>',
+      freeze: '<path d="M12 3v18M5 7l14 10M19 7L5 17"/><path d="m9.5 5 2.5 2 2.5-2M9.5 19l2.5-2 2.5 2"/>',
       check: '<path d="m5 12.5 4.2 4.2L19 7"/>'
     };
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
@@ -172,6 +177,93 @@
       '<ol class="passport-timeline">' + timeline + "</ol>" +
       '<p class="passport-limit">Passport stamps show screening history, not proof that water is safe.</p>' +
       "</article>";
+  }
+
+  /* ---------- Reaction Reel ----------
+     The strip moment judges remember: pads bloom from pale and wet
+     into the exact sampled colours, then freeze at the read time.
+     Plainly labelled a visualization, not a measurement. */
+  var reelAnim = null;
+  function stopReel() {
+    if (reelAnim) { cancelAnimationFrame(reelAnim); reelAnim = null; }
+  }
+  function reelHtml(reading, sourceLabel) {
+    var isSample = /sample/i.test(sourceLabel || "");
+    var reel = core.reactionReel(reading.padColours, { sample: isSample });
+    var frozen = core.reelFrameAt(reel, reel.readSeconds);
+    return '<section class="reel-card" id="reaction-reel" aria-labelledby="reel-title">' +
+      '<div class="reel-head"><div><p class="result-kicker">' + icon("film") + "Reaction Reel</p>" +
+      '<h2 id="reel-title">Watch the pads bloom, then freeze.</h2>' +
+      "<p>A real strip keeps changing after the read moment. ClearWell replays the " +
+      (isSample ? "sample colours it sampled" : "colours it measured") +
+      " from wet to read time, then holds the freeze frame so the moment can be checked, not guessed.</p></div>" +
+      '<span class="reel-freeze-badge" id="reel-badge">' + icon("freeze") + "Frozen at " + reel.readSeconds + "s</span></div>" +
+      '<div class="reel-stage">' +
+        '<div class="reel-strip" role="img" aria-label="Animated test strip. pH pad and chlorine pad bloom into their sampled colours and freeze at ' + reel.readSeconds + ' seconds.">' +
+          '<span class="reel-pad reel-pad-ph" id="reel-pad-ph" style="background:' + rgbCss(frozen.ph) + '"></span>' +
+          '<span class="reel-pad-label">pH</span>' +
+          '<span class="reel-pad reel-pad-cl" id="reel-pad-cl" style="background:' + rgbCss(frozen.chlorine) + '"></span>' +
+          '<span class="reel-pad-label">Chlorine</span>' +
+        "</div>" +
+        '<div class="reel-side">' +
+          '<div class="reel-readout" aria-live="polite">' +
+            '<strong id="reel-time">' + reel.readSeconds + "s</strong>" +
+            '<span id="reel-phase">' + esc(frozen.phase.label) + "</span>" +
+          "</div>" +
+          '<div class="reel-track" aria-hidden="true"><div class="reel-fill" id="reel-fill" style="width:100%"></div>' +
+          reel.keyframes.map(function (k) {
+            return '<span class="reel-mark" style="left:' + (k.progress * 100) + '%"></span>';
+          }).join("") + "</div>" +
+          '<div class="reel-scale" aria-hidden="true"><span>0s wet</span><span>developing</span><span>' + reel.readSeconds + "s read</span></div>" +
+          '<div class="reel-actions">' +
+            '<button class="btn btn-primary" id="reel-replay" type="button">' + icon("replay") + "Replay the bloom</button>" +
+            '<button class="btn btn-ghost" id="reel-freeze-btn" type="button">' + icon("freeze") + "Freeze frame</button>" +
+          "</div>" +
+          '<p class="reel-disclaimer">' + esc(reel.disclaimer) + "</p>" +
+        "</div>" +
+      "</div></section>";
+  }
+  function paintReel(reel, seconds) {
+    var frame = core.reelFrameAt(reel, seconds);
+    var phEl = $("#reel-pad-ph"), clEl = $("#reel-pad-cl");
+    if (!phEl || !clEl) return frame;
+    phEl.style.background = rgbCss(frame.ph);
+    clEl.style.background = rgbCss(frame.chlorine);
+    var bloom = 0.92 + frame.progress * 0.08;
+    phEl.style.transform = "scale(" + bloom + ")";
+    clEl.style.transform = "scale(" + bloom + ")";
+    $("#reel-time").textContent = Math.round(frame.seconds) + "s";
+    $("#reel-phase").textContent = frame.phase.label;
+    $("#reel-fill").style.width = (frame.progress * 100) + "%";
+    var card = $("#reaction-reel");
+    if (card) card.classList.toggle("is-frozen", frame.frozen);
+    var badge = $("#reel-badge");
+    if (badge) badge.style.opacity = frame.frozen ? "1" : "0.35";
+    return frame;
+  }
+  function playReel(reading, sourceLabel) {
+    stopReel();
+    var reel = core.reactionReel(reading.padColours, { sample: /sample/i.test(sourceLabel || "") });
+    if (reduceMotion) { paintReel(reel, reel.readSeconds); return; }
+    var duration = 3400, start = null;
+    paintReel(reel, 0);
+    var step = function (now) {
+      if (!start) start = now;
+      var t = Math.min(1, (now - start) / duration);
+      paintReel(reel, t * reel.readSeconds);
+      if (t < 1) reelAnim = requestAnimationFrame(step);
+      else { reelAnim = null; paintReel(reel, reel.readSeconds); }
+    };
+    reelAnim = requestAnimationFrame(step);
+  }
+  function wireReel(reading, sourceLabel) {
+    var replay = $("#reel-replay"), freezeBtn = $("#reel-freeze-btn");
+    if (replay) replay.addEventListener("click", function () { playReel(reading, sourceLabel); });
+    if (freezeBtn) freezeBtn.addEventListener("click", function () {
+      stopReel();
+      paintReel(core.reactionReel(reading.padColours), core.REEL_READ_SECONDS);
+    });
+    playReel(reading, sourceLabel);
   }
 
   function renderPassportHome() {
@@ -412,6 +504,42 @@
     });
   }
 
+  function paintScanReel(phRgb, clRgb, seconds) {
+    var phEl = $("#scan-reel-ph"), clEl = $("#scan-reel-cl");
+    if (!phEl || !clEl) return;
+    var progress = seconds / core.REEL_READ_SECONDS;
+    phEl.style.background = rgbCss(core.reelColourAt(phRgb, progress));
+    clEl.style.background = rgbCss(core.reelColourAt(clRgb, progress));
+    $("#scan-reel-time").textContent = Math.round(seconds) + "s";
+  }
+  function scanReelColours() {
+    if (state.selectedSample && !state.selectedSample.muddy) {
+      return {
+        ph: core.colourForValue(core.PH_SCALE, state.selectedSample.ph),
+        chlorine: core.colourForValue(core.CHLORINE_SCALE, state.selectedSample.chlorine)
+      };
+    }
+    return { ph: [128, 186, 92], chlorine: [234, 222, 172] };
+  }
+  function showScanReel() {
+    var el = $("#scan-reel");
+    if (el) el.hidden = false;
+    var c = scanReelColours();
+    paintScanReel(c.ph, c.chlorine, 0);
+  }
+  function animateScanReel() {
+    var c = scanReelColours();
+    if (reduceMotion) { paintScanReel(c.ph, c.chlorine, core.REEL_READ_SECONDS); return; }
+    var start = null, duration = 1000;
+    var step = function (now) {
+      if (!start) start = now;
+      var t = Math.min(1, (now - start) / duration);
+      paintScanReel(c.ph, c.chlorine, t * core.REEL_READ_SECONDS);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   var readBtn = $("#read-btn");
   function enableRead(sourceLabel) {
     state.hasImage = true;
@@ -419,6 +547,7 @@
     $("#frame").classList.add("has-image");
     readBtn.disabled = false;
     setProgress(-1);
+    showScanReel();
   }
 
   /* Sample cards */
@@ -483,6 +612,7 @@
     if (!state.hasImage) return;
     readBtn.disabled = true;
     readBtn.textContent = "Reading...";
+    animateScanReel();
     var steps = [0, 1, 2];
     steps.forEach(function (i) {
       setTimeout(function () { setProgress(i); }, reduceMotion ? 0 : i * 340);
@@ -572,6 +702,8 @@
         '<p class="result-source">' + esc(r.sourceLabel) + " &middot; " + fmtDate(r.date) + "</p>" +
       "</div>" +
 
+      reelHtml(reading, r.sourceLabel) +
+
       '<div class="reading-grid">' +
         '<article class="reading-card"><h2>pH pad</h2>' +
           '<p class="reading-value">' + (unclear ? "?" : reading.ph.toFixed(1)) + "</p>" +
@@ -618,6 +750,8 @@
         '<a class="btn btn-ghost" href="#map">Community map</a>' +
       "</div>";
 
+
+    wireReel(reading, r.sourceLabel);
 
     var voiceBtn = $("#voice-result");
     if (voiceBtn) voiceBtn.addEventListener("click", function () {

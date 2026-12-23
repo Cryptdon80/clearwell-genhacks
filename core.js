@@ -438,6 +438,93 @@
     ].join("\n");
   }
 
+  /* ---------- Reaction Reel ----------
+     A strip changes colour over time, then the moment to read it
+     passes. The reel replays that bloom as a visualization: pads start
+     pale and wet, develop into the exact colours ClearWell sampled,
+     then freeze at the read time. It is a replay of measured or sample
+     colours, never a new measurement, and the label says so plainly. */
+  var REEL_READ_SECONDS = 60;
+  var REEL_DISCLAIMER =
+    "Visualization, not a measurement. The Reaction Reel replays the pad colours ClearWell sampled, blooming from wet to the read moment. The screening result above is what counts.";
+  var REEL_WET = [246, 244, 232];
+
+  function sanitiseRgb(rgb) {
+    if (!Array.isArray(rgb) || rgb.length < 3) return REEL_WET.slice();
+    return [0, 1, 2].map(function (c) {
+      var n = Number(rgb[c]);
+      return isFinite(n) ? clamp(Math.round(n), 0, 255) : REEL_WET[c];
+    });
+  }
+
+  /* Bloom curve: slow wetting, a strong develop, a slight overshoot in
+     saturation just before the read moment, then a settle onto the exact
+     sampled colour at progress 1. The freeze frame is never invented. */
+  function reelColourAt(padRgb, progress) {
+    var target = sanitiseRgb(padRgb);
+    var p = clamp(Number(progress) || 0, 0, 1);
+    if (p >= 1) return target.slice();
+    if (p <= 0) return REEL_WET.slice();
+    var eased = 1 - Math.pow(1 - p, 2.4);
+    var overshoot = p > 0.72 ? Math.sin((p - 0.72) / 0.28 * Math.PI) * 0.07 : 0;
+    var mix = clamp(eased + overshoot, 0, 1);
+    return [0, 1, 2].map(function (c) {
+      return clamp(Math.round(REEL_WET[c] + (target[c] - REEL_WET[c]) * mix), 0, 255);
+    });
+  }
+
+  function reelPhase(seconds, readSeconds) {
+    var total = readSeconds || REEL_READ_SECONDS;
+    if (seconds >= total) return { id: "frozen", label: "Frozen at read time" };
+    if (seconds <= 4) return { id: "wet", label: "Wet pads" };
+    if (seconds < total * 0.55) return { id: "developing", label: "Colour developing" };
+    return { id: "settling", label: "Settling, read soon" };
+  }
+
+  function reactionReel(padColours, options) {
+    var opts = options || {};
+    var readSeconds = typeof opts.readSeconds === "number" && opts.readSeconds > 0
+      ? opts.readSeconds : REEL_READ_SECONDS;
+    var pads = {
+      ph: sanitiseRgb(padColours && padColours.ph),
+      chlorine: sanitiseRgb(padColours && padColours.chlorine)
+    };
+    var marks = [0, 10, 25, 40, readSeconds].filter(function (s, i, arr) {
+      return s <= readSeconds && arr.indexOf(s) === i;
+    });
+    if (marks[marks.length - 1] !== readSeconds) marks.push(readSeconds);
+    return {
+      readSeconds: readSeconds,
+      disclaimer: REEL_DISCLAIMER,
+      sample: !!opts.sample,
+      pads: pads,
+      keyframes: marks.map(function (seconds) {
+        var progress = readSeconds ? seconds / readSeconds : 1;
+        return {
+          seconds: seconds,
+          progress: Math.round(progress * 1000) / 1000,
+          phase: reelPhase(seconds, readSeconds),
+          ph: reelColourAt(pads.ph, progress),
+          chlorine: reelColourAt(pads.chlorine, progress)
+        };
+      })
+    };
+  }
+
+  function reelFrameAt(reel, seconds) {
+    var total = reel && reel.readSeconds ? reel.readSeconds : REEL_READ_SECONDS;
+    var at = clamp(Number(seconds) || 0, 0, total);
+    var progress = total ? at / total : 1;
+    return {
+      seconds: Math.round(at * 10) / 10,
+      progress: Math.round(progress * 1000) / 1000,
+      phase: reelPhase(at, total),
+      frozen: at >= total,
+      ph: reelColourAt(reel && reel.pads ? reel.pads.ph : null, progress),
+      chlorine: reelColourAt(reel && reel.pads ? reel.pads.chlorine : null, progress)
+    };
+  }
+
   return {
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
@@ -459,6 +546,12 @@
     passportFor: passportFor,
     passportAreas: passportAreas,
     voiceScript: voiceScript,
-    warningCardText: warningCardText
+    warningCardText: warningCardText,
+    REEL_READ_SECONDS: REEL_READ_SECONDS,
+    REEL_DISCLAIMER: REEL_DISCLAIMER,
+    reelColourAt: reelColourAt,
+    reelPhase: reelPhase,
+    reactionReel: reactionReel,
+    reelFrameAt: reelFrameAt
   };
 });

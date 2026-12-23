@@ -54,7 +54,7 @@
         </div>
         <p class="hero-note">Takes under a minute. Works with the sample strips below, no account, no special hardware for the demo.</p>
         <ul class="hero-proof">
-          <li><strong>2 pads read</strong><span>pH and free chlorine</span></li>
+          <li><strong>Reaction Reel</strong><span>pads bloom, then freeze at read time</span></li>
           <li><strong>Retake, not a guess</strong><span>unclear photos are refused</span></li>
           <li><strong>Well Passport</strong><span>every water point earns a memory</span></li>
         </ul>
@@ -135,6 +135,17 @@
           <li data-step="pads">Reading pads</li>
           <li data-step="confidence">Confidence check</li>
         </ol>
+        <div class="scan-reel" id="scan-reel" hidden>
+          <span class="scan-reel-strip" aria-hidden="true">
+            <span class="scan-reel-pad" id="scan-reel-ph"></span>
+            <span class="scan-reel-pad" id="scan-reel-cl"></span>
+          </span>
+          <div>
+            <strong>Reaction Reel</strong>
+            <small id="scan-reel-note">Pads bloom from wet to the read moment, then freeze. Visualization, not a measurement.</small>
+          </div>
+          <span class="scan-reel-time" id="scan-reel-time">0s</span>
+        </div>
         <button class="btn btn-primary btn-large btn-block" id="read-btn" type="button" disabled>Read this strip</button>
         <p class="scan-hint" id="scan-hint">Bright, even light works best. Keep the strip flat and fill the frame.</p>
       </div>
