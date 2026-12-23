@@ -37,7 +37,28 @@
     <span class="theme-toggle-icon" aria-hidden="true"><svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.2 14.8A8.5 8.5 0 1 1 9.2 3.8a7 7 0 0 0 11 11Z"/></svg><svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg></span>
     <span class="theme-toggle-label">Dark</span>
   </button>
+  <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+    <span class="menu-btn-line" aria-hidden="true"></span>
+    <span class="menu-btn-line" aria-hidden="true"></span>
+    <span class="menu-btn-line" aria-hidden="true"></span>
+  </button>
 </header>
+
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <nav class="mobile-menu-nav" aria-label="Menu">
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#scan" data-nav="scan">Check water</a>
+    <a href="#map" data-nav="map">Community map</a>
+    <a href="#report" data-nav="report">Report</a>
+  </nav>
+  <a class="btn btn-primary mobile-menu-cta" href="#scan">Check water <span aria-hidden="true">&#8594;</span></a>
+  <button class="theme-toggle mobile-menu-theme" id="theme-toggle-menu" type="button" aria-pressed="false" aria-label="Switch to dark mode">
+    <span class="theme-toggle-icon" aria-hidden="true"><svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.2 14.8A8.5 8.5 0 1 1 9.2 3.8a7 7 0 0 0 11 11Z"/></svg><svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg></span>
+    <span class="theme-toggle-label">Dark</span>
+    <span class="mobile-menu-theme-note">mode</span>
+  </button>
+  <p class="mobile-menu-note">No sign in required. Sample strips run straight to a result.</p>
+</div>
 
 <main id="main">
 
@@ -45,13 +66,13 @@
   <section class="screen" id="screen-home" aria-labelledby="home-title">
     <div class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">For wells, boreholes and school water points</p>
-        <h1 id="home-title">Families drink from wells they cannot test.</h1>
+        <p class="hero-pill"><span class="hero-pill-avatars" aria-hidden="true"><i class="hero-avatar hero-avatar-a"></i><i class="hero-avatar hero-avatar-b"></i><i class="hero-avatar hero-avatar-c"></i></span><span>Strip screening &middot; proof stamped &middot; no sign in</span></p>
+        <h1 id="home-title">Families drink from wells they cannot test. <span class="hero-highlight">Read the strip. Stamp the proof.</span></h1>
         <p class="lede">ClearWell reads a basic water test strip from a phone photo, explains the result in plain words, and helps your area spot repeated warnings. It screens. It never claims water is safe.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-large" href="#scan">Check water</a>
-          <a class="btn btn-ghost btn-large" href="#scan" data-action="samples">Try a sample strip</a>
+          <a class="btn btn-primary btn-hero" href="#scan">Check water <span class="btn-arrow" aria-hidden="true">&#8594;</span></a>
         </div>
+        <p class="hero-secondary"><a href="#scan" data-action="samples">Try a sample strip</a><a href="#map">Open the warning map</a></p>
         <div class="water-slip" aria-label="Water slip"><span>Water point <i></i> your well</span><span>Strip read <i></i> phone photo</span><span>Proof <i></i> passport stamp</span><span>Sign in <i></i> none</span></div><p class="hero-note"><strong>No sign in required.</strong> No account, no password. Takes under a minute with a sample strip or your own photo, no special hardware for the demo.</p>
         <ul class="hero-proof">
           <li><strong>Invisible Glass</strong><span>clear water, revealed chemistry</span></li>
@@ -283,12 +304,6 @@
   <p class="footer-small">Built for GenHacks, Healthcare and Environmental track. Sample checks on the map are labelled sample data.</p>
 </footer>
 
-<nav class="bottomnav" aria-label="Main">
-  <a href="#home" data-nav="home"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 10.8 12 3.8l8.5 7"/><path d="M5.8 9.2V20a1 1 0 0 0 1 1h3.4v-5.6h3.6V21h3.4a1 1 0 0 0 1-1V9.2"/></svg></span><span class="nav-label">Home</span></a>
-  <a href="#scan" data-nav="scan"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.2s6.2 6.7 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.3 6.2-11 6.2-11Z"/><path d="m9.2 14.2 2 2 3.8-4"/></svg></span><span class="nav-label">Check</span></a>
-  <a href="#map" data-nav="map"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.8-5.4-6.8-11A6.8 6.8 0 0 1 12 3.2 6.8 6.8 0 0 1 18.8 10c0 5.6-6.8 11-6.8 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></span><span class="nav-label">Map</span></a>
-  <a href="#report" data-nav="report"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3.8h6.2L17.8 8v12.2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><path d="M13 3.8V8h4.8"/><path d="M9 12h6M9 15.8h6"/></svg></span><span class="nav-label">Report</span></a>
-</nav>
 
 <script src="core.js"></script>
 <script src="app.js"></script>

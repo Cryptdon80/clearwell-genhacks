@@ -7,20 +7,52 @@
   var THEME_KEY = "clearwell-theme";
   function applyTheme(theme, save) {
     document.documentElement.setAttribute("data-theme", theme);
-    var btn = $("#theme-toggle");
-    if (btn) {
-      var dark = theme === "dark";
+    var dark = theme === "dark";
+    document.querySelectorAll(".theme-toggle").forEach(function (btn) {
       btn.setAttribute("aria-pressed", dark ? "true" : "false");
       btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-      btn.querySelector(".theme-toggle-label").textContent = dark ? "Light" : "Dark";
-    }
+      var label = btn.querySelector(".theme-toggle-label");
+      if (label) label.textContent = dark ? "Light" : "Dark";
+    });
     if (save) { try { localStorage.setItem(THEME_KEY, theme); } catch (e) {} }
   }
   applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light", false);
-  var themeBtn = $("#theme-toggle");
-  if (themeBtn) themeBtn.addEventListener("click", function () {
-    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark", true);
+  document.querySelectorAll(".theme-toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark", true);
+    });
   });
+
+  /* ---------- Mobile menu: hamburger opens a full sleek menu ---------- */
+  var menuBtn = $("#menu-btn");
+  var mobileMenu = $("#mobile-menu");
+  function setMenu(open) {
+    if (!menuBtn || !mobileMenu) return;
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    document.body.classList.toggle("menu-open", open);
+    if (open) {
+      mobileMenu.hidden = false;
+      requestAnimationFrame(function () { mobileMenu.classList.add("open"); });
+    } else {
+      mobileMenu.classList.remove("open");
+      mobileMenu.hidden = true;
+    }
+  }
+  function menuIsOpen() { return !!(menuBtn && menuBtn.getAttribute("aria-expanded") === "true"); }
+  if (menuBtn && mobileMenu) {
+    menuBtn.addEventListener("click", function () { setMenu(!menuIsOpen()); });
+    mobileMenu.querySelectorAll("a").forEach(function (a) {
+      a.addEventListener("click", function () { setMenu(false); });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && menuIsOpen()) { setMenu(false); menuBtn.focus(); }
+    });
+    window.addEventListener("hashchange", function () { if (menuIsOpen()) setMenu(false); });
+    window.addEventListener("resize", function () {
+      if (window.innerWidth >= 900 && menuIsOpen()) setMenu(false);
+    });
+  }
   if (window.matchMedia) {
     var scheme = window.matchMedia("(prefers-color-scheme: dark)");
     var onScheme = function (e) {
