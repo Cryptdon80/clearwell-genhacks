@@ -1170,7 +1170,7 @@
     var unclear = v.severity === "unclear";
     $("#report-root").innerHTML =
       '<article class="report-sheet">' +
-        '<a class="brand" href="#home"><span class="brand-mark" aria-hidden="true"></span><span>ClearWell</span></a>' +
+        '<a class="brand" href="#home"><span class="brand-mark" aria-hidden="true"><img src="logo.svg" alt="" width="34" height="34"></span><span>ClearWell</span></a>' +
         '<p class="result-kicker">Water screening report</p>' +
         '<h2 class="report-status">' + esc(v.statusLabel) + "</h2>" +
         '<p class="report-meta">' + fmtDate(r.date) + " &middot; " + esc(r.sourceLabel) + "</p>" +
