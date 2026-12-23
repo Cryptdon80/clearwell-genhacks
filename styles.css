@@ -507,3 +507,105 @@ body, .topbar, .step, .hero-card, .sample-card, .result-banner, .reading-card,
   body, .topbar, .step, .hero-card, .sample-card, .result-banner, .reading-card,
   .save-card, .map-card, .check-item, .report-sheet, .btn-ghost { transition: none; }
 }
+
+/* Well Passport: the water point memory judges can retell */
+.passport-preview {
+  display: grid; gap: 26px; align-items: center;
+  margin: 28px 0 22px; padding: clamp(24px, 4vw, 40px);
+  background: linear-gradient(135deg, var(--teal-50), var(--surface));
+  border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--shadow-sm);
+}
+.passport-preview h2, .passport-intro h2 { font-size: clamp(1.8rem, 4.6vw, 2.7rem); color: var(--heading); margin-bottom: 14px; }
+.passport-preview p:not(.eyebrow), .passport-intro p:not(.eyebrow) { color: var(--muted); font-size: 1.05rem; margin-bottom: 20px; }
+@media (min-width: 920px) { .passport-preview { grid-template-columns: 0.95fr 1.05fr; } }
+.passport-section { margin: 24px 0 28px; }
+.passport-intro { max-width: 68ch; }
+.passport-areas { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 14px; scrollbar-width: none; }
+.passport-areas::-webkit-scrollbar { display: none; }
+.passport-chip {
+  flex: none; min-height: 46px; padding: 10px 16px; border-radius: 999px;
+  font: inherit; font-weight: 750; color: var(--teal-900);
+  background: var(--surface); border: 1.5px solid var(--line); cursor: pointer;
+}
+.passport-chip.active { background: #0a5c53; border-color: #0a5c53; color: #fff; }
+.passport-card {
+  position: relative; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 26px; padding: clamp(22px, 4vw, 34px); box-shadow: var(--shadow);
+}
+.passport-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 6px;
+  background: linear-gradient(90deg, #0a5c53, #2ea88f, #e9c46a);
+}
+.passport-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
+.passport-head h3 { font-size: clamp(1.55rem, 4vw, 2.2rem); color: var(--heading); }
+.passport-head p:last-child { color: var(--muted); margin-top: 6px; }
+.passport-seal {
+  flex: none; width: 92px; height: 92px; display: grid; place-items: center;
+  align-content: center; text-align: center; color: var(--teal-700);
+  border: 2px dashed var(--teal-600); border-radius: 50%;
+  transform: rotate(-7deg); background: var(--teal-50);
+}
+.passport-seal .icon { width: 26px; height: 26px; }
+.passport-seal span { font-size: 1.35rem; font-weight: 850; line-height: 1; color: var(--heading); }
+.passport-seal small { font-size: 0.72rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; }
+.passport-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0 18px; }
+.passport-stats div { background: var(--teal-50); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+.passport-stats strong { display: block; font-size: 1.25rem; color: var(--heading); }
+.passport-stats span { color: var(--muted); font-size: 0.88rem; font-weight: 650; }
+.passport-stamps { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 20px; }
+.passport-stamp {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 12px; border-radius: 999px; font-weight: 780; font-size: 0.9rem;
+  color: var(--teal-900); background: var(--good-bg); border: 1px solid var(--good-line);
+  transform: rotate(-1deg);
+}
+.passport-stamp .icon { width: 17px; height: 17px; }
+.passport-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.passport-timeline li {
+  position: relative; display: flex; gap: 14px; padding: 13px 0 13px 4px;
+  border-top: 1px solid var(--line);
+}
+.passport-timeline li::before {
+  content: ""; position: absolute; left: 10px; top: 34px; bottom: -8px;
+  width: 2px; background: var(--line);
+}
+.passport-timeline li:last-child::before { display: none; }
+.passport-timeline .dot { margin-top: 7px; z-index: 1; box-shadow: 0 0 0 5px var(--surface); }
+.passport-timeline strong { display: block; color: var(--heading); }
+.passport-timeline small { color: var(--muted); }
+.passport-limit { margin-top: 16px; color: var(--muted); font-size: 0.92rem; }
+.passport-actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 16px; }
+.passport-actions .icon, .result-actions .icon, .report-actions .icon { width: 20px; height: 20px; }
+@media (max-width: 560px) {
+  .passport-stats { grid-template-columns: 1fr; }
+  .passport-seal { width: 78px; height: 78px; }
+  .passport-actions .btn { width: 100%; }
+}
+
+/* Result droplet reacts to the verdict */
+.result-banner { position: relative; overflow: hidden; }
+.result-droplet {
+  position: absolute; right: clamp(18px, 5vw, 54px); top: 50%;
+  width: clamp(92px, 18vw, 150px); height: clamp(92px, 18vw, 150px);
+  display: grid; place-items: center; border-radius: 50%;
+  transform: translateY(-50%); opacity: 0.96;
+  animation: dropletReact 2.8s ease-in-out infinite;
+}
+.result-droplet .icon { width: 58%; height: 58%; }
+.result-droplet.sev-good { background: var(--good-bg); color: var(--good); border: 2px solid var(--good-line); }
+.result-droplet.sev-caution { background: var(--amber-bg); color: var(--amber); border: 2px solid var(--amber-line); animation-name: dropletWarn; }
+.result-droplet.sev-poor { background: var(--red-bg); color: var(--red); border: 2px solid var(--red-line); animation-name: dropletWarn; }
+.result-droplet.sev-unclear { background: var(--unclear-bg); color: var(--muted); border: 2px dashed var(--unclear-line); }
+@keyframes dropletReact { 0%,100% { transform: translateY(-50%) scale(1); } 50% { transform: translateY(-54%) scale(1.04); } }
+@keyframes dropletWarn { 0%,100% { transform: translateY(-50%) rotate(-2deg); } 50% { transform: translateY(-52%) rotate(2deg) scale(1.03); } }
+@media (max-width: 640px) {
+  .result-droplet { position: static; transform: none; margin-bottom: 18px; animation: none; }
+}
+.countdown-chip {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
+  padding: 10px 14px; border-radius: 999px; font-weight: 800;
+  color: #fff; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28);
+}
+.countdown-chip .icon { width: 19px; height: 19px; }
+@media (prefers-reduced-motion: reduce) { .result-droplet { animation: none; } }

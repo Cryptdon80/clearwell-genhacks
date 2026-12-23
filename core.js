@@ -328,6 +328,116 @@
       .sort(function (a, b) { return (b.poor - a.poor) || (b.caution - a.caution); });
   }
 
+
+  /* ---------- Well Passport ----------
+     A water point earns a memory. One strip is a moment. A passport is
+     the story of that point over time: checks, neighbour confirmations,
+     retest timing and whether warnings repeat. This closes the loop
+     winners use: sense, decide, act, then prove what happened next. */
+  var RETEST_HOURS = { unclear: 0, poor: 6, caution: 24, good: 168 };
+  var SEVERITY_RANK = { good: 0, caution: 1, poor: 2, unclear: 3 };
+
+  function retestDue(severity, dateIso) {
+    var start = new Date(dateIso).getTime();
+    if (!isFinite(start)) return null;
+    var hours = RETEST_HOURS[severity];
+    if (typeof hours !== "number") hours = 24;
+    return new Date(start + hours * 3600000).toISOString();
+  }
+
+  function countdownLabel(dueIso, nowIso) {
+    var due = new Date(dueIso).getTime();
+    var now = nowIso ? new Date(nowIso).getTime() : Date.now();
+    if (!isFinite(due) || !isFinite(now)) return "Retest time not set";
+    var mins = Math.round((due - now) / 60000);
+    if (mins <= 0) return "Retest due now";
+    if (mins < 60) return "Retest in " + mins + " min";
+    var hours = Math.floor(mins / 60);
+    if (hours < 48) return "Retest in " + hours + (hours === 1 ? " hour" : " hours");
+    var days = Math.round(hours / 24);
+    return "Retest in " + days + (days === 1 ? " day" : " days");
+  }
+
+  function passportFor(checks, area, confirmations, nowIso) {
+    var key = normaliseArea(area);
+    var timeline = (checks || []).filter(function (c) {
+      return normaliseArea(c.area) === key;
+    }).slice().sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+    var confirms = confirmations || {};
+    var neighbourCount = timeline.reduce(function (sum, c) {
+      return sum + (Number(confirms[c.id]) || 0) + (Number(c.confirmations) || 0);
+    }, 0);
+    var warnings = timeline.filter(function (c) {
+      return c.severity === "caution" || c.severity === "poor";
+    }).length;
+    var latest = timeline[timeline.length - 1] || null;
+    var previous = timeline[timeline.length - 2] || null;
+    var trend = "First recorded check";
+    if (latest && previous) {
+      var diff = SEVERITY_RANK[latest.severity] - SEVERITY_RANK[previous.severity];
+      trend = diff < 0 ? "Improving since last check" :
+        diff > 0 ? "Worse than last check" : "Same as last check";
+    }
+    var stamps = [];
+    if (timeline.length) stamps.push({ id: "first", label: "First check recorded" });
+    if (timeline.length >= 3) stamps.push({ id: "history", label: "History building" });
+    if (neighbourCount >= 1) stamps.push({ id: "neighbour", label: "Neighbour confirmed" });
+    if (warnings >= 3) stamps.push({ id: "watch", label: "Repeat warning watch" });
+    if (latest && latest.severity === "good" && warnings === 0) {
+      stamps.push({ id: "steady", label: "Steady routine" });
+    }
+    var due = latest ? retestDue(latest.severity, latest.date) : null;
+    return {
+      area: latest ? latest.area : area,
+      timeline: timeline,
+      total: timeline.length,
+      warnings: warnings,
+      neighbourCount: neighbourCount,
+      latest: latest,
+      trend: trend,
+      stamps: stamps,
+      retestDue: due,
+      countdown: due ? countdownLabel(due, nowIso) : "No retest scheduled",
+      trustLabel: neighbourCount >= 2 ? "Neighbour checked" :
+        warnings >= 3 ? "Needs attention" :
+        timeline.length >= 3 ? "Known water point" : "New water point"
+    };
+  }
+
+  function passportAreas(checks) {
+    var seen = {}, out = [];
+    (checks || []).forEach(function (c) {
+      var k = normaliseArea(c.area);
+      if (k && !seen[k]) { seen[k] = true; out.push(c.area); }
+    });
+    return out;
+  }
+
+  function voiceScript(input) {
+    var v = input.verdict || {};
+    if (v.severity === "unclear") {
+      return "ClearWell could not read this photo clearly. " + v.action + " " + LIMIT_TEXT;
+    }
+    return "ClearWell screening result. " + v.statusLabel + ". pH " +
+      Number(input.ph).toFixed(1) + ". Free chlorine " +
+      Number(input.chlorine).toFixed(1) + " milligrams per litre. " +
+      v.reason + " Next step. " + v.action + " " + LIMIT_TEXT;
+  }
+
+  function warningCardText(input) {
+    var v = input.verdict || {};
+    return [
+      "ClearWell warning card",
+      "Area: " + (input.area || "Area not saved yet"),
+      "Result: " + v.statusLabel,
+      "pH: " + (v.severity === "unclear" ? "not read" : Number(input.ph).toFixed(1)),
+      "Free chlorine: " + (v.severity === "unclear" ? "not read" : Number(input.chlorine).toFixed(1) + " mg/L"),
+      "Do next: " + v.action,
+      "Retest: " + (input.countdown || v.retest),
+      "Limit: " + LIMIT_TEXT
+    ].join("\n");
+  }
+
   return {
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
@@ -343,6 +453,12 @@
     readStrip: readStrip,
     roundLocation: roundLocation,
     normaliseArea: normaliseArea,
-    findHotspots: findHotspots
+    findHotspots: findHotspots,
+    retestDue: retestDue,
+    countdownLabel: countdownLabel,
+    passportFor: passportFor,
+    passportAreas: passportAreas,
+    voiceScript: voiceScript,
+    warningCardText: warningCardText
   };
 });

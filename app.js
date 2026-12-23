@@ -65,22 +65,25 @@
     return d.toISOString();
   }
   var SEEDED = [
-    { id: "s1", area: "School gate area", source: "Borehole", severity: "poor",    ph: 5.4, chlorine: 0.0, date: daysAgo(1), x: 565, y: 150, sample: true },
-    { id: "s2", area: "School gate area", source: "Borehole", severity: "caution", ph: 6.2, chlorine: 0.1, date: daysAgo(3), x: 600, y: 185, sample: true },
+    { id: "s1", area: "School gate area", source: "Borehole", severity: "poor",    ph: 5.4, chlorine: 0.0, date: daysAgo(1), x: 565, y: 150, sample: true, confirmations: 2 },
+    { id: "s2", area: "School gate area", source: "Borehole", severity: "caution", ph: 6.2, chlorine: 0.1, date: daysAgo(3), x: 600, y: 185, sample: true, confirmations: 1 },
     { id: "s3", area: "School gate area", source: "Well",     severity: "caution", ph: 6.0, chlorine: 0.0, date: daysAgo(5), x: 532, y: 188, sample: true },
-    { id: "s4", area: "Market row",       source: "Borehole", severity: "good",    ph: 7.3, chlorine: 0.5, date: daysAgo(1), x: 240, y: 300, sample: true },
+    { id: "s4", area: "Market row",       source: "Borehole", severity: "good",    ph: 7.3, chlorine: 0.5, date: daysAgo(1), x: 240, y: 300, sample: true, confirmations: 1 },
     { id: "s5", area: "Clinic street",    source: "Treated tap", severity: "good", ph: 7.1, chlorine: 0.6, date: daysAgo(2), x: 395, y: 415, sample: true },
     { id: "s6", area: "Compound B",       source: "Well",     severity: "caution", ph: 6.3, chlorine: 0.1, date: daysAgo(4), x: 150, y: 140, sample: true },
     { id: "s7", area: "Riverside borehole", source: "Borehole", severity: "good",  ph: 7.4, chlorine: 0.4, date: daysAgo(2), x: 680, y: 400, sample: true }
   ];
 
   var STORAGE_KEY = "clearwell.checks.v1";
+  var CONFIRM_KEY = "clearwell.confirmations.v1";
+  var CONFIRMED_KEY = "clearwell.confirmed-by-me.v1";
   var state = {
     selectedSample: null,
     uploadedName: null,
     hasImage: false,
     lastResult: null,
-    retested: false
+    retested: false,
+    passportArea: "School gate area"
   };
 
   function loadSaved() {
@@ -117,6 +120,110 @@
     return sev === "good" ? "dot-good" : sev === "poor" ? "dot-red" : "dot-amber";
   }
 
+
+  function loadJson(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function storeJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+  function confirmations() { return loadJson(CONFIRM_KEY, {}); }
+
+  /* Modern line icons only, one stroke system across the product. */
+  function icon(name) {
+    var paths = {
+      speaker: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/>',
+      share: '<path d="M12 3.5v11M8.2 6.8 12 3l3.8 3.8"/><path d="M5 12.5v6.2A2.3 2.3 0 0 0 7.3 21h9.4a2.3 2.3 0 0 0 2.3-2.3v-6.2"/>',
+      users: '<circle cx="9" cy="8.2" r="3.2"/><path d="M3.8 20a5.4 5.4 0 0 1 10.4 0"/><path d="M15.6 5.6a3.2 3.2 0 0 1 0 5.8M17.8 14.9a5.4 5.4 0 0 1 2.7 5.1"/>',
+      clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/>',
+      stamp: '<path d="M9 21h6M5 21h14"/><path d="M7.5 17.5h9v-2.2a2 2 0 0 0-2-2h-.7V9.6a2.3 2.3 0 1 0-3.6 0v3.7h-.7a2 2 0 0 0-2 2v2.2Z"/>',
+      droplet: '<path d="M12 3.2s6.2 6.7 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.3 6.2-11 6.2-11Z"/><path d="m9.2 14.2 2 2 3.8-4"/>',
+      check: '<path d="m5 12.5 4.2 4.2L19 7"/>'
+    };
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
+  }
+
+  function passportHtml(pass, compact) {
+    if (!pass || !pass.total) {
+      return '<article class="passport-card"><h3>Well Passport</h3><p>No checks yet for this water point.</p></article>';
+    }
+    var stamps = pass.stamps.map(function (stamp) {
+      return '<span class="passport-stamp">' + icon("stamp") + esc(stamp.label) + "</span>";
+    }).join("");
+    var timeline = pass.timeline.slice().reverse().slice(0, compact ? 3 : 6).map(function (c) {
+      return '<li><span class="dot ' + severityDot(c.severity) + '"></span><div>' +
+        "<strong>" + severityWord(c.severity) + "</strong>" +
+        "<small>pH " + Number(c.ph).toFixed(1) + " &middot; chlorine " + Number(c.chlorine).toFixed(1) +
+        " mg/L &middot; " + fmtDate(c.date) + (c.sample ? " &middot; sample data" : "") + "</small></div></li>";
+    }).join("");
+    return '<article class="passport-card" aria-label="Well Passport for ' + esc(pass.area) + '">' +
+      '<div class="passport-head"><div><p class="result-kicker">Well Passport</p>' +
+      "<h3>" + esc(pass.area) + "</h3><p>" + esc(pass.trustLabel) + " &middot; " + esc(pass.trend) + "</p></div>" +
+      '<div class="passport-seal" aria-hidden="true">' + icon("droplet") + "<span>" + pass.total + "</span><small>checks</small></div></div>" +
+      '<div class="passport-stats">' +
+        "<div><strong>" + pass.warnings + "</strong><span>warnings</span></div>" +
+        "<div><strong>" + pass.neighbourCount + "</strong><span>neighbour confirms</span></div>" +
+        "<div><strong>" + esc(pass.countdown.replace("Retest ", "")) + "</strong><span>to retest</span></div>" +
+      "</div>" +
+      '<div class="passport-stamps">' + stamps + "</div>" +
+      '<ol class="passport-timeline">' + timeline + "</ol>" +
+      '<p class="passport-limit">Passport stamps show screening history, not proof that water is safe.</p>' +
+      "</article>";
+  }
+
+  function renderPassportHome() {
+    var el = $("#passport-home");
+    if (el) el.innerHTML = passportHtml(core.passportFor(allChecks(), "School gate area", confirmations()), true);
+  }
+
+  function renderPassport() {
+    var root = $("#passport-root");
+    if (!root) return;
+    var areas = core.passportAreas(allChecks());
+    if (areas.indexOf(state.passportArea) === -1) state.passportArea = areas[0];
+    var pass = core.passportFor(allChecks(), state.passportArea, confirmations());
+    var mine = loadJson(CONFIRMED_KEY, {});
+    var latestId = pass.latest ? pass.latest.id : "";
+    var already = !!mine[latestId];
+    root.innerHTML =
+      '<section class="passport-section" aria-labelledby="passport-title">' +
+      '<div class="passport-intro"><p class="eyebrow">Well Passport</p>' +
+      '<h2 id="passport-title">Every water point earns a memory.</h2>' +
+      "<p>Pick an area to see its timeline, stamps, neighbour confirmations and retest countdown. One bad strip starts a watch. Repeated warnings raise the hotspot.</p></div>" +
+      '<div class="passport-areas" role="group" aria-label="Choose a water point">' +
+      areas.map(function (area) {
+        return '<button type="button" class="passport-chip' + (area === state.passportArea ? " active" : "") +
+          '" data-passport-area="' + esc(area) + '">' + esc(area) + "</button>";
+      }).join("") + "</div>" +
+      passportHtml(pass, false) +
+      '<div class="passport-actions">' +
+      '<button class="btn btn-primary" id="neighbour-confirm" type="button" ' + (already ? "disabled" : "") + ">" +
+      icon("users") + (already ? "You confirmed this" : "I saw this too") + "</button>" +
+      '<span class="copy-note" aria-live="polite">' +
+      (already ? "Your confirmation is stamped on this passport." : "Neighbour confirmation helps separate one bad strip from a real pattern.") +
+      "</span></div></section>";
+
+    root.querySelectorAll("[data-passport-area]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.passportArea = btn.getAttribute("data-passport-area");
+        renderPassport();
+      });
+    });
+    var confirmBtn = $("#neighbour-confirm");
+    if (confirmBtn && !already) confirmBtn.addEventListener("click", function () {
+      var counts = confirmations();
+      counts[latestId] = (Number(counts[latestId]) || 0) + 1;
+      storeJson(CONFIRM_KEY, counts);
+      mine[latestId] = true;
+      storeJson(CONFIRMED_KEY, mine);
+      renderPassport();
+      renderPassportHome();
+    });
+  }
+
   /* ---------- Routing ---------- */
   var SCREENS = ["home", "scan", "result", "map", "report"];
   function route() {
@@ -130,6 +237,7 @@
       a.classList.toggle("active", a.getAttribute("data-nav") === name ||
         (name === "result" && a.getAttribute("data-nav") === "scan"));
     });
+    if (name === "home") renderPassportHome();
     if (name === "map") renderMap();
     if (name === "report") renderReport();
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -457,6 +565,7 @@
 
     $("#result-root").innerHTML =
       '<div class="result-banner sev-' + v.severity + '">' +
+        '<div class="result-droplet sev-' + v.severity + '" aria-hidden="true">' + icon("droplet") + "</div>" +
         '<p class="result-kicker">Screening result</p>' +
         '<h1 id="result-title">' + esc(v.statusLabel) + "</h1>" +
         '<p class="result-reason">' + esc(v.reason) + "</p>" +
@@ -495,16 +604,48 @@
       '<div class="action-card"><h2>Do this next</h2>' +
         '<p class="action-text">' + esc(v.action) + "</p>" +
         '<p class="retest"><strong>Retest:</strong> ' + esc(v.retest) + "</p>" +
+        '<p class="countdown-chip">' + icon("clock") + esc(core.countdownLabel(core.retestDue(v.severity, r.date))) + "</p>" +
         '<p class="limit">' + esc(v.limit) + "</p>" +
       "</div>" +
 
       saveBlock +
 
       '<div class="result-actions">' +
+        '<button class="btn btn-primary" id="voice-result" type="button">' + icon("speaker") + "Listen to result</button>" +
+        '<button class="btn btn-ghost" id="share-warning" type="button">' + icon("share") + "Share warning card</button>" +
         '<a class="btn btn-ghost" href="#report">View shareable report</a>' +
         '<a class="btn btn-ghost" href="#scan">Check another strip</a>' +
         '<a class="btn btn-ghost" href="#map">Community map</a>' +
       "</div>";
+
+
+    var voiceBtn = $("#voice-result");
+    if (voiceBtn) voiceBtn.addEventListener("click", function () {
+      var script = core.voiceScript({ ph: reading.ph, chlorine: reading.chlorine, verdict: v });
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        var utter = new SpeechSynthesisUtterance(script);
+        utter.rate = 0.94;
+        window.speechSynthesis.speak(utter);
+        voiceBtn.innerHTML = icon("speaker") + "Reading aloud";
+      } else {
+        voiceBtn.textContent = "Voice not supported here";
+      }
+    });
+    var shareBtn = $("#share-warning");
+    if (shareBtn) shareBtn.addEventListener("click", function () {
+      var text = core.warningCardText({
+        ph: reading.ph, chlorine: reading.chlorine, verdict: v,
+        area: r.area, countdown: core.countdownLabel(core.retestDue(v.severity, r.date))
+      });
+      if (navigator.share) {
+        navigator.share({ title: "ClearWell warning card", text: text }).catch(function () {});
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          shareBtn.innerHTML = icon("check") + "Warning card copied";
+        }, function () { fallbackCopy(text, function () {}); });
+      } else fallbackCopy(text, function () {});
+    });
 
     var form = $("#save-form");
     if (form) {
@@ -530,8 +671,9 @@
         r.sourceType = check.source;
         $("#save-btn").disabled = true;
         $("#save-btn").textContent = "Saved";
+        state.passportArea = area;
         $("#saved-note").innerHTML =
-          "Saved under " + esc(area) + '. <a href="#map">See it on the map</a>.';
+          "Stamped into the Well Passport for " + esc(area) + '. <a href="#map">See the passport and map</a>.';
       });
     }
   }
@@ -615,6 +757,7 @@
         "<small>" + esc(c.source) + " &middot; " + fmtDate(c.date) + "</small>" +
         "</div></article>";
     }).join("");
+    renderPassport();
   }
 
   /* Seeded checks carry a fixed area position. A check the user just
@@ -687,8 +830,10 @@
         "</table>" +
         '<p class="report-limit"><strong>Limit.</strong> ' + esc(v.limit) + "</p>" +
       "</article>" +
+      (r.area ? passportHtml(core.passportFor(allChecks(), r.area, confirmations()), true) : "") +
       '<div class="report-actions">' +
         '<button class="btn btn-primary" id="copy-report" type="button">Copy report text</button>' +
+        '<button class="btn btn-ghost" id="copy-warning" type="button">' + icon("share") + "Copy warning card</button>" +
         '<button class="btn btn-ghost" id="print-report" type="button">Print or save PDF</button>' +
         '<button class="btn btn-ghost" id="toggle-retest" type="button">' +
           (state.retested ? "Mark not retested" : "Mark as retested") + "</button>" +
@@ -701,6 +846,17 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
       } else fallbackCopy(text, done);
+    });
+    $("#copy-warning").addEventListener("click", function () {
+      var text = core.warningCardText({
+        ph: reading.ph, chlorine: reading.chlorine, verdict: v, area: r.area,
+        countdown: core.countdownLabel(core.retestDue(v.severity, r.date))
+      });
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          $("#copy-note").textContent = "Warning card copied.";
+        }, function () { fallbackCopy(text, function () {}); });
+      } else fallbackCopy(text, function () {});
     });
     $("#print-report").addEventListener("click", function () { window.print(); });
     $("#toggle-retest").addEventListener("click", function () {
