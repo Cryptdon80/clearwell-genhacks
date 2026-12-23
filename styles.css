@@ -1972,3 +1972,16 @@ body{
 .super-label{display:grid;gap:6px;margin:10px 0;font-weight:700}
 .super-label input{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
 @media(max-width:720px){.super-head,.super-grid{grid-template-columns:1fr}.super-photo img{height:220px}}
+
+/* Portfolio review: Proof of Functionality. Menu styling untouched. */
+.proof-functionality{margin:28px 0;padding:clamp(18px,4vw,34px);border:1px solid var(--line);border-radius:28px;background:linear-gradient(150deg,#ffffff,#eefaf4 55%,#e8f4ff);box-shadow:0 18px 44px rgba(6,63,58,.10);min-width:0;scroll-margin-top:96px}
+.proof-functionality h2{font-size:clamp(1.8rem,4.6vw,2.7rem);color:#063f3a;margin:0 0 12px}
+.proof-functionality-intro{color:#33524b;line-height:1.6;max-width:68ch}
+.proof-state-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0 16px}
+.proof-state{background:#fff;border:1px solid var(--line);border-top:6px solid #0a7d6b;border-radius:20px;padding:18px;box-shadow:0 10px 28px rgba(8,80,70,.08);min-width:0}
+.proof-state-sample{border-top-color:#b45309;border-top-style:dashed}
+.proof-state-notyet{border-top-color:#be123c}
+.proof-state h3{margin:0 0 12px;color:#063f3a;line-height:1.25}
+.proof-state ul{margin:0;padding-left:19px;display:grid;gap:10px;color:#33524b;line-height:1.55}
+.proof-functionality-note{color:#33524b;line-height:1.6;margin:0}
+@media(max-width:900px){.proof-state-grid{grid-template-columns:1fr}}

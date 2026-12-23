@@ -298,6 +298,39 @@
         </article>
       </div>
     </section>
+
+    <section class="proof-functionality" id="proof-of-functionality" aria-labelledby="proof-functionality-heading">
+      <p class="eyebrow">Portfolio review</p>
+      <h2 id="proof-functionality-heading">Proof of Functionality</h2>
+      <p class="proof-functionality-intro">For a reviewer reading cold. Each claim sits in one state only. Screening pH and free chlorine only, never proof that water is safe.</p>
+      <div class="proof-state-grid">
+        <article class="proof-state proof-state-real">
+          <h3>Actually implemented and tested</h3>
+          <ul>
+            <li>On device strip reading for two pads only, pH and free chlorine: calibration anchors correct for light, card and input quality gates run before pads are trusted, and a bad photo is refused with fix steps instead of a guessed number.</li>
+            <li>One plain language screening action per result, with the limit carried in the result, the Neighbour Alert slip, the lab handoff sheet and the structured lab JSON.</li>
+            <li>Saved checks, Well Passport timeline, neighbour confirmation, retest countdown and hotspot rules run on this device and are covered by the test suite.</li>
+          </ul>
+        </article>
+        <article class="proof-state proof-state-sample">
+          <h3>Demonstration sample or mocked</h3>
+          <ul>
+            <li>The seeded sample strips are drawn with known pad values and read back through the same pipeline as an uploaded photo. They are synthetic, and the map warnings and personas are labelled sample data.</li>
+            <li>The synthetic illuminant benchmark and the SYNTHETIC sensor variance benchmark use generated colours, generated lighting and invented phone archetypes. They are not field accuracy and not a ranking of real phones.</li>
+            <li>The super checks run on seeded frames and readings. The Reaction Reel is a visualization of sampled colours, not a measurement.</li>
+          </ul>
+        </article>
+        <article class="proof-state proof-state-notyet">
+          <h3>Not yet implemented</h3>
+          <ul>
+            <li>No real phone validation and no field run with the exact local strip brand and lot. The ground truth matrix is written and not yet run, and there is no certified lab comparison yet.</li>
+            <li>No detection of bacteria, viruses, lead or many chemicals. ClearWell screens pH and free chlorine only and never declares water safe.</li>
+            <li>No shared community backend or moderation. Checks saved here stay on this device, so the map is seeded sample data plus your own saved checks.</li>
+          </ul>
+        </article>
+      </div>
+      <p class="proof-functionality-note">What would move a line up: the ground truth matrix run on real phones against lab verified standards, then a paired field protocol for the exact strip people buy locally. Until that is done and reviewed, the claim stays synthetic benchmark only, screening only, never proof that water is safe.</p>
+    </section>
     <div class="limit-band" role="note" data-reveal>
       <strong>What ClearWell cannot do.</strong>
       <span>A strip cannot detect bacteria, viruses, lead or many chemicals. ClearWell is a screening aid, not a lab. Repeated warnings should go to a certified lab test.</span>
