@@ -15,5 +15,5 @@ jobs:
           if [ -f /tmp/fb.js ]; then cp /tmp/fb.js firebase-config.js; fi
           p="stillj""046@gmail.com"; q="stillj""046"; find . -path ./.git -prune -o -path ./.github -prune -o -type f \( -name "*.html" -o -name "*.js" -o -name "*.md" \) -print0 | xargs -0 -r sed -i "s/$p//g; s/$q//g" || true
           git checkout -- .github 2>/dev/null || true; git clean -fd .github 2>/dev/null || true
-          git config user.name github-actions; git config user.email a@github.com; git add -A; git diff --cached --quiet && exit 0; git commit -m "Deploy Clear white restored"
+          git config user.name "github-actions[bot]"; git config user.email 41898282+github-actions[bot]@users.noreply.github.com; git add -A; git diff --cached --quiet && exit 0; git commit -m "Deploy Clear white restored"
           for i in 1 2 3; do git push && exit 0; git pull --rebase origin main || exit 1; done; exit 1
