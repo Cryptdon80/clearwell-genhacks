@@ -52,10 +52,11 @@
           <a class="btn btn-primary btn-large" href="#scan">Check water</a>
           <a class="btn btn-ghost btn-large" href="#scan" data-action="samples">Try a sample strip</a>
         </div>
-        <p class="hero-note">Takes under a minute. Works with the sample strips below, no account, no special hardware for the demo.</p>
+        <div class="water-slip" aria-label="Water slip"><span>Water point <i></i> your well</span><span>Strip read <i></i> phone photo</span><span>Proof <i></i> passport stamp</span><span>Sign in <i></i> none</span></div><p class="hero-note"><strong>No sign in required.</strong> No account, no password. Takes under a minute with a sample strip or your own photo, no special hardware for the demo.</p>
         <ul class="hero-proof">
+          <li><strong>Invisible Glass</strong><span>clear water, revealed chemistry</span></li>
+          <li><strong>Welltone</strong><span>hear the result as a Waterprint</span></li>
           <li><strong>Reaction Reel</strong><span>pads bloom, then freeze at read time</span></li>
-          <li><strong>Retake, not a guess</strong><span>unclear photos are refused</span></li>
           <li><strong>Well Passport</strong><span>every water point earns a memory</span></li>
         </ul>
       </div>
@@ -81,6 +82,74 @@
       </div>
     </div>
 
+    <section class="showcase" aria-labelledby="showcase-title">
+      <div class="showcase-head">
+        <div>
+          <p class="eyebrow">See it working</p>
+          <h2 id="showcase-title">Four ways ClearWell makes a strip impossible to ignore.</h2>
+        </div>
+        <p class="showcase-note"><strong>No sign in required.</strong> Tap any Try demo button and ClearWell runs a sample strip straight to the result. Nothing to install, no account to create.</p>
+      </div>
+      <div class="showcase-grid">
+        <article class="showcase-card showcase-xray">
+          <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.5h12l-1.2 15.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6 3.5Z"/><path d="M6.7 8.5c1.8-1 3.5 1 5.3 0s3.5 1 5.3 0"/><path d="M9.5 17.5c.8-3.2.4-5.5 1.2-8M14.8 17.5c-.8-3.2-.4-5.5-1.2-8"/></svg></span>
+          <p class="showcase-kicker">Invisible Glass</p>
+          <h3>X-Ray Reveal</h3>
+          <p>A clear glass looks clean. Tap Reveal and pH and chlorine filaments bloom inside it, coloured by the screening result.</p>
+          <div class="showcase-visual visual-glass" aria-hidden="true"><span></span><span></span><span></span></div>
+          <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="reveal">Try demo</button>
+        </article>
+        <article class="showcase-card showcase-welltone">
+          <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg></span>
+          <p class="showcase-kicker">Welltone</p>
+          <h3>Waterprint</h3>
+          <p>Every result gets a short sound signature. A warning sounds different from a result within strip range, with bars when sound is off.</p>
+          <div class="showcase-visual visual-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="waterprint">Try demo</button>
+        </article>
+        <article class="showcase-card showcase-reel">
+          <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></span>
+          <p class="showcase-kicker">Reaction Reel</p>
+          <h3>Bloom, then freeze</h3>
+          <p>Watch the pads develop from wet to the exact sampled colours, then hold the freeze frame at read time.</p>
+          <div class="showcase-visual visual-reel" aria-hidden="true"><span class="visual-pad visual-pad-ph"></span><span class="visual-pad visual-pad-cl"></span></div>
+          <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="caution" data-demo-target="reaction-reel" data-demo-action="replay">Try demo</button>
+        </article>
+        <article class="showcase-card showcase-passport">
+          <span class="showcase-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.8h12a1 1 0 0 1 1 1v15.4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="10" r="3.2"/><path d="M8.5 17.2c1-1.2 6-1.2 7 0"/></svg></span>
+          <p class="showcase-kicker">Well Passport</p>
+          <h3>A memory for every well</h3>
+          <p>Checks, neighbour confirmations, stamps and retest countdowns build the story of one water point over time.</p>
+          <div class="showcase-visual visual-stamps" aria-hidden="true"><span>First check</span><span>Confirmed</span><span>Retest due</span></div>
+          <button class="btn btn-primary showcase-btn" type="button" data-demo-sample="poor" data-demo-target="save-form" data-demo-action="passport">Try demo</button>
+        </article>
+      </div>
+    </section>
+
+
+    <section class="counter" aria-labelledby="counter-title">
+      <p class="eyebrow mono">Step up to the water counter</p>
+      <h2 id="counter-title">Pick a person. Run their check.</h2>
+      <div class="persona-grid">
+        <article class="persona-slip"><span class="mono">01 / Parent</span><h3>Amina, compound well</h3><p>Checks before the children drink. Needs one clear action, not a chart.</p><button class="btn btn-primary" type="button" data-demo-sample="poor" data-demo-target="xray-card" data-demo-action="reveal">Run Amina demo</button></article>
+        <article class="persona-slip"><span class="mono">02 / School caretaker</span><h3>Mr Bello, school gate</h3><p>Stamps every check into the Well Passport so parents can see the history.</p><button class="btn btn-primary" type="button" data-demo-sample="caution" data-demo-target="save-form" data-demo-action="passport">Run caretaker demo</button></article>
+        <article class="persona-slip"><span class="mono">03 / Neighbour</span><h3>Chidi, next street</h3><p>Sees the warning, confirms it, and knows when the retest is due.</p><a class="btn btn-ghost" href="#map">Open warning board</a></article>
+      </div>
+      <div class="board-slip">
+        <div class="board-head"><span class="mono">Area warning board</span><span class="mono">Sample data</span></div>
+        <ol class="warning-board">
+          <li><b>1</b><span>School gate area</span><i></i><strong>3 warnings</strong></li>
+          <li><b>2</b><span>Old compound well</span><i></i><strong>2 warnings</strong></li>
+          <li><b>3</b><span>Market borehole</span><i></i><strong>Retest due</strong></li>
+        </ol>
+      </div>
+      <div class="failure-slip">
+        <span class="mono">Failure path, shown on purpose</span>
+        <h3>Bad photo? ClearWell refuses.</h3>
+        <p>Dark, blurred or uneven light gets no verdict and no invented number. It asks for a retake. That refusal is part of the product.</p>
+        <button class="btn btn-ghost" type="button" data-demo-sample="unclear" data-demo-target="xray-card" data-demo-action="reveal">See the retake path</button>
+      </div>
+    </section>
     <div class="steps" aria-label="How ClearWell works">
       <article class="step">
         <span class="step-num">1</span>

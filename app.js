@@ -500,6 +500,71 @@
     });
   });
 
+  /* Home showcase Try demo: run a sample strip through the same
+     sampling pipeline as the scan screen, then land on the result
+     at the feature the card promised. No sign in anywhere. */
+  function runSampleDemo(sampleId, targetId, action) {
+    var sample = null;
+    SAMPLES.forEach(function (s) { if (s.id === sampleId) sample = s; });
+    if (!sample) sample = SAMPLES[2];
+    document.querySelectorAll(".sample-card").forEach(function (c) {
+      c.classList.toggle("selected",
+        c.getAttribute("aria-label") === "Use sample strip: " + sample.name);
+    });
+    state.selectedSample = sample;
+    state.uploadedName = null;
+    drawSample(sample);
+    enableRead("Sample strip: " + sample.name);
+    var white = sampleRegion(core.REGIONS.white);
+    var black = sampleRegion(core.REGIONS.black);
+    var ph = sampleRegion(core.REGIONS.ph);
+    var cl = sampleRegion(core.REGIONS.chlorine);
+    var variance = (ph.std + cl.std) / 2 + (sample.varianceBoost || 0);
+    var reading = core.readStrip({
+      white: white.rgb, black: black.rgb,
+      ph: ph.rgb, chlorine: cl.rgb, variance: variance
+    });
+    state.lastResult = {
+      reading: reading,
+      sourceLabel: "Sample strip: " + sample.name,
+      date: new Date().toISOString(),
+      savedId: null
+    };
+    state.retested = false;
+    renderResult();
+    if (location.hash !== "#result") location.hash = "#result";
+    else route();
+    setTimeout(function () {
+      if (action === "reveal") {
+        var reveal = $("#xray-reveal");
+        if (reveal && reveal.getAttribute("aria-expanded") !== "true") reveal.click();
+      } else if (action === "waterprint") {
+        var play = $("#waterprint-play");
+        if (play) play.click();
+      } else if (action === "replay") {
+        var replay = $("#reel-replay");
+        if (replay) replay.click();
+      }
+      var target = targetId ? document.getElementById(targetId) : null;
+      if (target) {
+        target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        if (action === "passport") {
+          var area = $("#area-input");
+          if (area && !area.value) area.value = "School gate area";
+        }
+      }
+    }, reduceMotion ? 60 : 220);
+  }
+  document.querySelectorAll("[data-demo-sample]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      runSampleDemo(
+        btn.getAttribute("data-demo-sample"),
+        btn.getAttribute("data-demo-target"),
+        btn.getAttribute("data-demo-action")
+      );
+    });
+  });
+
   /* ---------- Droplet tilt (subtle, pointer only) ---------- */
   var stage = $("#droplet-stage");
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
