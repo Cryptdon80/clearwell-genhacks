@@ -13,7 +13,7 @@ Many households, schools and compounds rely on wells and boreholes with no easy 
 
 ## Try the demo path
 
-No login, no account, no hardware needed.
+No login, no account, no hardware needed. Optional Google sign in is there for caretakers who want saved checks stamped with their first name. It never gates the demo.
 
 1. Open the app and tap **Check water**.
 2. Pick a sample strip. Start with **Old compound well** for the full story, or **Borehole, morning check** for a result within strip range.
@@ -62,6 +62,12 @@ npm test
 - **Sample strips are honest.** The four seeded strips are drawn onto the canvas with known pad values and a lighting tint, then read back through the same sampling and scoring pipeline as an uploaded photo. If the pipeline broke, the samples would break too.
 
 The core logic in `core.js` is pure functions with no DOM access, so the same file runs in the browser and in the Node test suite. Tests cover colour matching at and between chart stops, calibration under warm light and shade, scoring boundaries for pH and chlorine, unclear image refusal, privacy rounding, hotspot rules, Well Passport timeline and stamps, voice script, warning card honesty, Reaction Reel bloom and freeze behaviour, X-Ray Reveal status colours and unclear refusal, and Welltone determinism and frequency bounds, Proof Thread evidence states, owners, receipt stability and unclear refusal, and Neighbour Alert colour mapping, area rounding, receipt matching, treatment guidance honesty and unclear refusal.
+
+## Optional Google sign in
+
+Advice applied: a login wall would hurt judges and households, so ClearWell stays open. **Continue with Google** is optional identity only. When signed in, a saved check can carry the checker's first name on this device. Email is never shown, signing out never deletes saved checks, and every feature works signed out.
+
+It uses Firebase Authentication with the existing `declutter-clips` project. Fill the public web config in `firebase-config.js` from Firebase Console, Project settings, Your apps, Web app. Add `clearwell-genhacks.vercel.app`, `cryptdon80.github.io` and `localhost` under Authentication, Settings, Authorized domains. A Firebase web apiKey is a public identifier. Never add a service account, client secret or private key. Until config is filled, the button says Google is not switched on yet and the demo stays open.
 
 ## Honest limits
 

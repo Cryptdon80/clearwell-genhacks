@@ -16,7 +16,7 @@ ClearWell corrects for lighting before it reads the pads, turns the reading into
 
 ## What it does
 
-Try the live demo in under a minute. No account needed. Tap Check water, then photograph a strip beside the calibration card, upload a photo, or pick one of four sample strips. Use a sample strip or your own photo.
+Try the live demo in under a minute. No account needed. Optional Google sign in lets a caretaker stamp saved checks with their first name, and it never gates the demo. Tap Check water, then photograph a strip beside the calibration card, upload a photo, or pick one of four sample strips. Use a sample strip or your own photo.
 
 The scan frame shows where the strip and card should sit. ClearWell reads the white and black calibration squares first, corrects for the light, then samples the pH and free chlorine pads. The result is one of three plain language states: Looks within strip range, Treat and retest, or Do not rely on this result. Each result shows the pH and chlorine cards, confidence in the photo, the reason for the status, one next action, and a retest time.
 
@@ -66,6 +66,7 @@ ClearWell is a screening aid, not a lab. A strip cannot detect bacteria, viruses
 - Web Audio API
 - Web Speech API
 - Local storage
+- Firebase Authentication, optional Google sign in
 - Node.js test runner
 - Vercel
 - GitHub Pages

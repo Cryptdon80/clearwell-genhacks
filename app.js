@@ -607,7 +607,7 @@
 
   /* Home showcase Try demo: run a sample strip through the same
      sampling pipeline as the scan screen, then land on the result
-     at the feature the card promised. No sign in anywhere. */
+     at the feature the card promised. Optional Google sign in never gates a feature. */
   function runSampleDemo(sampleId, targetId, action) {
     var sample = null;
     SAMPLES.forEach(function (s) { if (s.id === sampleId) sample = s; });
@@ -1257,6 +1257,7 @@
           severity: v.severity,
           ph: reading.ph, chlorine: reading.chlorine,
           date: r.date,
+          checker: (window.ClearWellAuth && window.ClearWellAuth.firstName()) || "",
           sample: false
         };
         var saved = loadSaved();
@@ -1357,7 +1358,8 @@
                   : '<span class="tag tag-yours">Your check</span>') + "</strong>" +
         "<small>" + severityWord(c.severity) + " &middot; pH " + Number(c.ph).toFixed(1) +
         " &middot; chlorine " + Number(c.chlorine).toFixed(1) + " mg/L</small>" +
-        "<small>" + esc(c.source) + " &middot; " + fmtDate(c.date) + "</small>" +
+        "<small>" + esc(c.source) + " &middot; " + fmtDate(c.date) +
+        (c.checker ? " &middot; checked by " + esc(c.checker) : "") + "</small>" +
         "</div></article>";
     }).join("");
     renderPassport();

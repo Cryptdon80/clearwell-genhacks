@@ -373,3 +373,22 @@ test("neighbour alert without a saved area says so instead of inventing one", ()
   assert.match(alert.text, /Area: Area not saved yet \(area only, no exact home pin\)/);
   assert.ok(alert.charCount > 200 && alert.charCount < 900);
 });
+
+test("optional Google sign in never gates the demo", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const auth = fs.readFileSync(path.join(root, "auth.js"), "utf8");
+  const config = fs.readFileSync(path.join(root, "firebase-config.js"), "utf8");
+  assert.match(html, /data-google-auth="bar"/);
+  assert.match(html, /data-google-auth="menu"/);
+  assert.match(html, /data-google-auth="hero"/);
+  assert.match(html, /No account needed\. Google sign in is optional/);
+  assert.match(auth, /signInWithPopup/);
+  assert.match(auth, /signInWithRedirect/);
+  assert.match(auth, /never hit a login wall/);
+  assert.doesNotMatch(auth, /BEGIN PRIVATE KEY|service_account/);
+  assert.match(config, /CLEARWELL_FIREBASE_CONFIG = null/);
+  assert.match(config, /clearwell-genhacks\.vercel\.app/);
+});

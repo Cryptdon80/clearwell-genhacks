@@ -1646,3 +1646,37 @@ body{
   .alert-slip,.alert-slip::before,.alert-guidance li,.alert-light.active,.visual-light{animation:none}
   .alert-signal{transform:none}
 }
+
+/* Optional Google sign in: professional identity, never a gate */
+.google-auth{display:inline-flex;align-items:center;gap:10px;flex:none}
+.google-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  min-height:44px;padding:10px 18px;border-radius:999px;cursor:pointer;
+  background:#fff;color:#1f2937;border:1px solid #d7e3de;
+  font:inherit;font-weight:800;font-size:.94rem;white-space:nowrap;
+  box-shadow:0 8px 22px rgba(10,92,83,.14),inset 0 1px 0 #fff;
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s ease,border-color .22s ease;
+}
+.google-btn:hover{transform:translateY(-1px);border-color:#9fd8c6;box-shadow:0 12px 28px rgba(10,92,83,.20)}
+.google-btn:active{transform:scale(.97)}
+.google-btn:disabled{opacity:.65;cursor:wait}
+.google-btn:focus-visible,.google-signout:focus-visible{outline:3px solid #2ee6a8;outline-offset:2px}
+.google-mark{width:20px;height:20px;flex:none}
+.google-hint{color:var(--muted);font-weight:700;font-size:.86rem}
+.google-signed{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:5px 12px 5px 6px;border-radius:999px;background:#e9fbf3;border:1px solid #a7e8cd;color:#063f3a}
+.google-avatar{display:grid;place-content:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#19c79b,#0877c9);color:#fff;font-weight:900}
+.google-signed-text{display:grid;line-height:1.05;text-align:left}
+.google-signed-text strong{font-size:.78rem;letter-spacing:.02em}
+.google-signed-text small{font-size:.88rem;font-weight:800}
+.google-signout{min-height:40px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--heading);font:inherit;font-weight:800;cursor:pointer}
+.google-auth-status{min-height:1.2em;margin:8px 0 0;color:var(--muted);font-size:.9rem;font-weight:650}
+.google-auth-hero{margin:10px 0 2px;flex-wrap:wrap}
+.google-auth-menu{margin-top:14px;width:100%}
+.google-auth-menu .google-btn{width:100%;min-height:56px;font-size:1rem}
+@media (max-width:1120px){.google-auth-bar{display:none}}
+@media (max-width:899px){
+  .google-auth-hero{justify-content:center;width:100%}
+  .google-auth-status{text-align:center}
+}
+@media (prefers-reduced-motion:reduce){.google-btn{transition:none}.google-btn:hover{transform:none}}
+@media print{.google-auth,.google-auth-status{display:none!important}}
