@@ -12,7 +12,6 @@
       var dark = theme === "dark";
       btn.setAttribute("aria-pressed", dark ? "true" : "false");
       btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-      btn.querySelector(".theme-toggle-icon").innerHTML = dark ? "&#9728;" : "&#9790;";
       btn.querySelector(".theme-toggle-label").textContent = dark ? "Light" : "Dark";
     }
     if (save) { try { localStorage.setItem(THEME_KEY, theme); } catch (e) {} }

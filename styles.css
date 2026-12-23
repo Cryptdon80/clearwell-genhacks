@@ -106,9 +106,14 @@ a { color: var(--teal-700); }
 }
 .topnav { display: none; gap: 6px; margin-left: auto; }
 .topnav a {
+  display: inline-flex; align-items: center; gap: 7px;
   text-decoration: none; color: var(--muted); font-weight: 600;
   padding: 9px 14px; border-radius: 999px; font-size: 0.98rem;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
+.icon { display: block; flex: none; }
+.nav-icon { display: grid; place-items: center; line-height: 0; }
+.topnav .icon { width: 18px; height: 18px; }
 .topnav a:hover { background: var(--teal-50); color: var(--teal-900); }
 .topnav a.active { background: #0a5c53; color: #fff; }
 .topbar-note {
@@ -462,11 +467,15 @@ main { max-width: 1140px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 44px) 110p
 }
 .bottomnav a {
   color: #bcd8d1; text-decoration: none; text-align: center; font-weight: 700;
-  font-size: 0.88rem; padding: 9px 2px; border-radius: 14px; min-height: 52px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 0.82rem; letter-spacing: 0.01em; padding: 8px 2px 7px; border-radius: 15px; min-height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.bottomnav a span { font-size: 1rem; line-height: 1; }
-.bottomnav a.active { background: #fff; color: #04332e; }
+.bottomnav .icon { width: 23px; height: 23px; }
+.bottomnav .nav-label { line-height: 1.1; }
+.bottomnav a:active { transform: scale(0.97); }
+.bottomnav a.active { background: #fff; color: #04332e; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22); }
 @media (min-width: 820px) { .bottomnav { display: none; } }
 
 @media print {
@@ -487,7 +496,11 @@ body, .topbar, .step, .hero-card, .sample-card, .result-banner, .reading-card,
   color: var(--teal-900); background: var(--surface); border: 1.5px solid var(--line);
 }
 .theme-toggle:hover { border-color: var(--teal-600); background: var(--teal-50); }
-.theme-toggle-icon { font-size: 1.05rem; line-height: 1; }
+.theme-toggle-icon { display: grid; place-items: center; line-height: 0; }
+.theme-toggle .icon { width: 18px; height: 18px; }
+.theme-toggle .icon-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
 @media (min-width: 820px) { .theme-toggle { margin-left: 0; } }
 @media (max-width: 819px) { .topbar-note { display: none; } .topbar { gap: 14px; } }
 @media (prefers-reduced-motion: reduce) {
