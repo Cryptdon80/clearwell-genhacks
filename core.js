@@ -177,6 +177,343 @@
   }
 
 
+
+  /* ---------- Pipeline version ----------
+     Every reading and lab handoff names the exact pipeline that made
+     it, so a result can be reproduced or challenged later. Bump the
+     stage version when that stage changes behaviour. */
+  var PIPELINE_SPEC = {
+    version: "clearwell-pipeline/3.0",
+    stages: [
+      { id: "input-quality-gate", version: "clearwell-input-quality/1.0" },
+      { id: "calibration-anchor", version: "clearwell-calibration/1.0" },
+      { id: "colour-match", version: "clearwell-colour-match/1.0" },
+      { id: "scoring", version: "clearwell-scoring/1.0" },
+      { id: "image-custody", version: "clearwell-image-custody/1.0" },
+      { id: "lab-handoff", version: "clearwell.lab-handoff/1.0" }
+    ],
+    note: "Pipeline version identifies the software stages. It is not an accuracy claim and never proof that water is safe."
+  };
+  function pipelineSpec() { return JSON.parse(JSON.stringify(PIPELINE_SPEC)); }
+
+  /* ---------- Input quality gate: glare, tilt proxy, exposure ----------
+     Runs before pads are trusted. Pixel metrics come from the sampled
+     regions: clipped white or black fractions, per region spread, and
+     quadrant mean luminance for the two anchors. Tilt is a proxy only:
+     the card has no corner markers, so ClearWell cannot measure a tilt
+     angle and does not claim one. Uneven anchor quadrants suggest the
+     phone was not parallel, the card was bent, or a shadow or glare
+     gradient crossed the frame. A failed gate refuses the verdict. */
+  var INPUT_QUALITY_SPEC = {
+    version: "clearwell-input-quality/1.0",
+    checks: ["exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"],
+    thresholds: {
+      underexposedWhiteMeanBelow: 80,
+      dimWhiteMeanBelow: 130,
+      glareBlackMeanAbove: 120,
+      glareWarnBlackMeanAbove: 80,
+      blackClippedWhiteFailAbove: 0.05,
+      blackClippedWhiteWarnAbove: 0.015,
+      padClippedWhiteFailAbove: 0.2,
+      padClippedWhiteWarnAbove: 0.08,
+      padClippedBlackFailAbove: 0.45,
+      padClippedBlackWarnAbove: 0.2,
+      whiteQuadrantRangeFailAbove: 55,
+      whiteQuadrantRangeWarnAbove: 30,
+      blackQuadrantRangeFailAbove: 45,
+      blackQuadrantRangeWarnAbove: 25,
+      padSpreadFailAbove: 48,
+      padSpreadWarnAbove: 26
+    },
+    tiltNote: "Tilt is inferred from uneven anchor brightness only. No corner markers are detected and no tilt angle is claimed.",
+    result: "Fail refuses the verdict and asks for a retake. Warn allows a verdict with confidence capped. Not measured checks are named, never silently passed."
+  };
+  function inputQualitySpec() { return JSON.parse(JSON.stringify(INPUT_QUALITY_SPEC)); }
+
+  function qualityFraction(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n < 0) return null;
+    return n > 1 ? clamp(n / 100, 0, 1) : n;
+  }
+  function regionMetric(regions, key) {
+    var r = regions && regions[key];
+    return r && typeof r === "object" ? r : null;
+  }
+  function quadrantRange(region) {
+    if (!region) return null;
+    var q = region.quadrants || region.quadrantMeans;
+    var values = null;
+    if (Array.isArray(q)) values = q;
+    else if (q && typeof q === "object") {
+      values = [q.topLeft, q.topRight, q.bottomLeft, q.bottomRight];
+      if (values.some(function (v) { return typeof v !== "number"; })) {
+        values = [q.top, q.bottom, q.left, q.right];
+      }
+    }
+    if (!values || values.length < 2 ||
+        values.some(function (v) { return typeof v !== "number" || !isFinite(v); })) return null;
+    return Math.round((Math.max.apply(null, values) - Math.min.apply(null, values)) * 10) / 10;
+  }
+  function meanOfRgb(rgb, fallback) {
+    if (!Array.isArray(rgb) || rgb.length < 3) return fallback;
+    return (Number(rgb[0]) + Number(rgb[1]) + Number(rgb[2])) / 3;
+  }
+
+  function inputQualityGate(input) {
+    var data = input || {};
+    var regions = data.regions || data.qualityMetrics || {};
+    var whiteRegion = regionMetric(regions, "white");
+    var blackRegion = regionMetric(regions, "black");
+    var phRegion = regionMetric(regions, "ph");
+    var clRegion = regionMetric(regions, "chlorine");
+    var whiteMean = Math.round(meanOfRgb(data.white, whiteRegion ? meanOfRgb(whiteRegion.rgb, 0) : 0));
+    var blackMean = Math.round(meanOfRgb(data.black, blackRegion ? meanOfRgb(blackRegion.rgb, 255) : 255));
+    var t = INPUT_QUALITY_SPEC.thresholds;
+    var checks = [];
+    function add(id, label, status, detail, metric) {
+      checks.push({ id: id, label: label, status: status, detail: detail, metric: metric || null });
+    }
+
+    /* Exposure: too dark to read, or pads clipped to white or black. */
+    var padClipWhite = [phRegion, clRegion].map(function (r) {
+      return r ? qualityFraction(r.clippedWhite) : null;
+    }).filter(function (v) { return v !== null; });
+    var padClipBlack = [phRegion, clRegion].map(function (r) {
+      return r ? qualityFraction(r.clippedBlack) : null;
+    }).filter(function (v) { return v !== null; });
+    var maxPadClipWhite = padClipWhite.length ? Math.max.apply(null, padClipWhite) : null;
+    var maxPadClipBlack = padClipBlack.length ? Math.max.apply(null, padClipBlack) : null;
+    if (whiteMean < t.underexposedWhiteMeanBelow) {
+      add("exposure", "Exposure", "fail",
+        "Underexposed. The white anchor mean is " + whiteMean + ", below " + t.underexposedWhiteMeanBelow + ", so pad colours are too dark to trust.",
+        { whiteMean: whiteMean });
+    } else if (maxPadClipWhite !== null && maxPadClipWhite > t.padClippedWhiteFailAbove) {
+      add("exposure", "Exposure", "fail",
+        "Overexposed. " + Math.round(maxPadClipWhite * 100) + " percent of a pad is clipped to white, so its colour is lost.",
+        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite });
+    } else if (maxPadClipBlack !== null && maxPadClipBlack > t.padClippedBlackFailAbove) {
+      add("exposure", "Exposure", "fail",
+        "Underexposed pads. " + Math.round(maxPadClipBlack * 100) + " percent of a pad is clipped to black, so its colour is lost.",
+        { whiteMean: whiteMean, padClippedBlack: maxPadClipBlack });
+    } else if (whiteMean < t.dimWhiteMeanBelow ||
+        (maxPadClipWhite !== null && maxPadClipWhite > t.padClippedWhiteWarnAbove) ||
+        (maxPadClipBlack !== null && maxPadClipBlack > t.padClippedBlackWarnAbove)) {
+      add("exposure", "Exposure", "warn",
+        "Exposure is usable with care. White anchor mean " + whiteMean + ". Move to brighter, even light and avoid a bright spot on the pads.",
+        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, padClippedBlack: maxPadClipBlack });
+    } else {
+      add("exposure", "Exposure", "pass",
+        "Exposure is readable. White anchor mean " + whiteMean + " and no pad is heavily clipped.",
+        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, padClippedBlack: maxPadClipBlack });
+    }
+
+    /* Glare: the black anchor should stay dark. Lift or clipped white
+       pixels inside it mean specular reflection or the wrong square. */
+    var blackClipWhite = blackRegion ? qualityFraction(blackRegion.clippedWhite) : null;
+    if (blackMean > t.glareBlackMeanAbove ||
+        (blackClipWhite !== null && blackClipWhite > t.blackClippedWhiteFailAbove)) {
+      add("glare", "Glare", "fail",
+        "Glare suspected. The black anchor mean is " + blackMean +
+          (blackClipWhite !== null ? " with " + Math.round(blackClipWhite * 100) + " percent clipped white pixels inside it" : "") +
+          ". Tilt the phone slightly away from the light source, use matte card, and retake.",
+        { blackMean: blackMean, blackClippedWhite: blackClipWhite });
+    } else if (blackMean > t.glareWarnBlackMeanAbove ||
+        (blackClipWhite !== null && blackClipWhite > t.blackClippedWhiteWarnAbove)) {
+      add("glare", "Glare", "warn",
+        "Some glare may be flattening colours. The black anchor mean is " + blackMean + ". Shade the card from direct light if you retake.",
+        { blackMean: blackMean, blackClippedWhite: blackClipWhite });
+    } else {
+      add("glare", "Glare", "pass",
+        "No strong glare signal. The black anchor stays dark at mean " + blackMean + ".",
+        { blackMean: blackMean, blackClippedWhite: blackClipWhite });
+    }
+
+    /* Tilt or shadow gradient proxy from anchor quadrants. */
+    var whiteRange = quadrantRange(whiteRegion);
+    var blackRange = quadrantRange(blackRegion);
+    if (whiteRange === null && blackRange === null) {
+      add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "not-measured",
+        "Not measured for this input. " + INPUT_QUALITY_SPEC.tiltNote +
+          " Keep the phone parallel and the strip and card flat in one plane.",
+        { whiteQuadrantRange: null, blackQuadrantRange: null });
+    } else if ((whiteRange !== null && whiteRange > t.whiteQuadrantRangeFailAbove) ||
+        (blackRange !== null && blackRange > t.blackQuadrantRangeFailAbove)) {
+      add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "fail",
+        "Strong brightness gradient across an anchor (white quadrant range " +
+          (whiteRange === null ? "not measured" : whiteRange) + ", black quadrant range " +
+          (blackRange === null ? "not measured" : blackRange) +
+          "). The phone may not be parallel, the card may be bent, or shadow or glare crosses the frame. Flatten both, hold the phone parallel, and retake. No tilt angle is claimed.",
+        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange });
+    } else if ((whiteRange !== null && whiteRange > t.whiteQuadrantRangeWarnAbove) ||
+        (blackRange !== null && blackRange > t.blackQuadrantRangeWarnAbove)) {
+      add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "warn",
+        "Uneven anchor brightness suggests slight tilt, a bent card, or a soft shadow. Keep the phone parallel and both flat. No tilt angle is claimed.",
+        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange });
+    } else {
+      add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "pass",
+        "Anchor quadrants are even enough, so no strong tilt or shadow gradient is suspected. This is a brightness proxy, not a measured angle.",
+        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange });
+    }
+
+    /* Blur or uneven pads from spread inside the pad regions. */
+    var spreads = [phRegion, clRegion].map(function (r) {
+      return r && typeof r.std === "number" ? r.std : null;
+    }).filter(function (v) { return v !== null; });
+    var spread = spreads.length ? Math.max.apply(null, spreads)
+      : (typeof data.variance === "number" ? data.variance : null);
+    if (spread === null) {
+      add("blur-or-uneven-pads", "Blur or uneven pads", "not-measured",
+        "Pad spread was not supplied for this input, so blur was not measured here.", null);
+    } else if (spread > t.padSpreadFailAbove) {
+      add("blur-or-uneven-pads", "Blur or uneven pads", "fail",
+        "Pad colour is very uneven (spread " + Math.round(spread) + "), so blur, a shadow edge, or a misplaced strip is likely. Refocus, fill the frame, and retake.",
+        { padSpread: Math.round(spread * 10) / 10 });
+    } else if (spread > t.padSpreadWarnAbove) {
+      add("blur-or-uneven-pads", "Blur or uneven pads", "warn",
+        "Pad colour is uneven (spread " + Math.round(spread) + "). Blur or shadow may be present.",
+        { padSpread: Math.round(spread * 10) / 10 });
+    } else {
+      add("blur-or-uneven-pads", "Blur or uneven pads", "pass",
+        "Pad colour is steady enough (spread " + Math.round(spread) + ").",
+        { padSpread: Math.round(spread * 10) / 10 });
+    }
+
+    var fails = checks.filter(function (c) { return c.status === "fail"; });
+    var warns = checks.filter(function (c) { return c.status === "warn"; });
+    var notMeasured = checks.filter(function (c) { return c.status === "not-measured"; })
+      .map(function (c) { return c.id; });
+    var status = fails.length ? "fail" : warns.length ? "warn" : "pass";
+    return {
+      version: INPUT_QUALITY_SPEC.version,
+      status: status,
+      passed: status !== "fail",
+      label: status === "fail" ? "Input quality gate failed. Retake needed."
+        : status === "warn" ? "Input quality gate passed with caution."
+        : "Input quality gate passed.",
+      checks: checks,
+      reasons: (fails.length ? fails : warns).map(function (c) { return c.detail; }),
+      notMeasured: notMeasured,
+      tiltNote: INPUT_QUALITY_SPEC.tiltNote,
+      retake: status === "fail"
+        ? "Retake in bright, even light. Keep the strip and card flat in one plane, hold the phone parallel, fill the frame, and keep glare and shadow off both anchors and pads."
+        : "No retake needed for input quality. Keep the same light and angle for any retest."
+    };
+  }
+
+  /* ---------- SHA-256 image custody ----------
+     Pure JavaScript SHA-256 so the same code hashes on the phone and
+     in Node tests. The hash identifies the exact bytes hashed. It
+     does not prove when or where a photo was taken, that the strip
+     was real, or that water is safe. The image itself stays on the
+     device. Only the hash travels in the lab handoff. */
+  var SHA256_K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  function sha256Bytes(input) {
+    if (typeof input === "string") {
+      var encoded = unescape(encodeURIComponent(input));
+      var out = new Uint8Array(encoded.length);
+      for (var i = 0; i < encoded.length; i++) out[i] = encoded.charCodeAt(i) & 0xff;
+      return out;
+    }
+    if (typeof ArrayBuffer !== "undefined" && input instanceof ArrayBuffer) return new Uint8Array(input);
+    if (typeof Uint8Array !== "undefined" && input instanceof Uint8Array) return input;
+    if (Array.isArray(input)) return Uint8Array.from(input);
+    if (input && typeof input.length === "number") return Uint8Array.from(input);
+    return new Uint8Array(0);
+  }
+  function sha256Hex(input) {
+    var bytes = sha256Bytes(input);
+    var bitLength = bytes.length * 8;
+    var paddedLength = (((bytes.length + 9 + 63) >> 6) << 6);
+    var msg = new Uint8Array(paddedLength);
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    var view = new DataView(msg.buffer);
+    view.setUint32(paddedLength - 4, bitLength >>> 0);
+    view.setUint32(paddedLength - 8, Math.floor(bitLength / 4294967296));
+    var h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var w = new Uint32Array(64);
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    for (var block = 0; block < paddedLength; block += 64) {
+      for (var t = 0; t < 16; t++) w[t] = view.getUint32(block + t * 4);
+      for (var t2 = 16; t2 < 64; t2++) {
+        var s0 = rotr(w[t2 - 15], 7) ^ rotr(w[t2 - 15], 18) ^ (w[t2 - 15] >>> 3);
+        var s1 = rotr(w[t2 - 2], 17) ^ rotr(w[t2 - 2], 19) ^ (w[t2 - 2] >>> 10);
+        w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) | 0;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (var t3 = 0; t3 < 64; t3++) {
+        var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var temp1 = (hh + S1 + ch + SHA256_K[t3] + w[t3]) | 0;
+        var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var temp2 = (S0 + maj) | 0;
+        hh = g; g = f; f = e; e = (d + temp1) | 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) | 0;
+      }
+      h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+      h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+    }
+    return h.map(function (value) {
+      return ("00000000" + (value >>> 0).toString(16)).slice(-8);
+    }).join("");
+  }
+  var IMAGE_CUSTODY_SOURCES = ["uploaded-photo", "synthetic-sample", "not-recorded"];
+  function imageCustodyRecord(input) {
+    var data = input || {};
+    var sha = typeof data.sha256 === "string" ? data.sha256.trim().toLowerCase() : "";
+    var valid = /^[0-9a-f]{64}$/.test(sha);
+    var sourceKind = IMAGE_CUSTODY_SOURCES.indexOf(data.sourceKind) !== -1
+      ? data.sourceKind : "not-recorded";
+    if (!valid) {
+      return {
+        version: "clearwell-image-custody/1.0",
+        status: "not-recorded",
+        algorithm: "SHA-256",
+        sha256: null,
+        byteLength: null,
+        sourceKind: "not-recorded",
+        hashedRepresentation: null,
+        pipelineVersion: PIPELINE_SPEC.version,
+        hashedOnDevice: true,
+        imageUploaded: false,
+        note: "No image hash was recorded for this check, so none is invented here. A hash would identify the exact bytes hashed only. It would not prove time, place, strip authenticity, or that water is safe."
+      };
+    }
+    return {
+      version: "clearwell-image-custody/1.0",
+      status: "recorded",
+      algorithm: "SHA-256",
+      sha256: sha,
+      byteLength: typeof data.byteLength === "number" && data.byteLength >= 0
+        ? Math.round(data.byteLength) : null,
+      sourceKind: sourceKind,
+      hashedRepresentation: String(data.hashedRepresentation ||
+        (sourceKind === "uploaded-photo" ? "original uploaded file bytes"
+          : sourceKind === "synthetic-sample" ? "synthetic sample canvas RGBA pixels"
+          : "bytes supplied by the caller")).slice(0, 80),
+      pipelineVersion: PIPELINE_SPEC.version,
+      hashedOnDevice: true,
+      imageUploaded: false,
+      note: "SHA-256 of the exact bytes named in hashedRepresentation, computed on this device. The image was not uploaded. The hash spots a changed image file. It does not prove when or where the photo was taken, that the strip was real, or that water is safe."
+    };
+  }
+  function verifyImageCustody(bytes, recordOrHash) {
+    var expected = typeof recordOrHash === "string" ? recordOrHash
+      : recordOrHash && recordOrHash.sha256;
+    if (!/^[0-9a-f]{64}$/.test(String(expected || "").toLowerCase())) return false;
+    return sha256Hex(bytes) === String(expected).toLowerCase();
+  }
+
   /* ---------- Calibration anchor check ----------
      The white and black squares are reference anchors with known
      target colours. Before any pad is trusted, the anchors must
@@ -550,6 +887,110 @@
     };
   }
 
+
+  /* ---------- Synthetic benchmark specification ----------
+     The published, reproducible spec behind the Home benchmark. Anyone
+     can rerun it from these numbers and get the same counts. It is a
+     software regression check under generated colour shifts. It is
+     not field accuracy and must never be quoted as real performance. */
+  function syntheticSpec() {
+    var bench = syntheticBenchmark();
+    return {
+      version: "clearwell-synthetic-benchmark/1.0",
+      name: "Synthetic illuminant benchmark specification",
+      synthetic: true,
+      fieldAccuracy: false,
+      label: BENCHMARK_LABEL,
+      pipelineVersion: PIPELINE_SPEC.version,
+      generation: {
+        screenedParameters: ["pH", "free chlorine"],
+        grid: JSON.parse(JSON.stringify(BENCHMARK_GRID)),
+        illuminants: BENCHMARK_ILLUMINANTS.map(function (i) {
+          return { id: i.id, label: i.label, tintRgb: i.tint.slice() };
+        }),
+        casesPerIlluminant: BENCHMARK_GRID.ph.length * BENCHMARK_GRID.chlorineMgL.length,
+        totalCases: bench.overall.cases,
+        padColours: "Reference scale colours interpolated for each grid value, then shifted by the illuminant tint.",
+        channelCrossTalk: "Each channel keeps 97 percent of itself and mixes in 1 to 2 percent of the other channels, so white anchor gain cannot simply invert the tint.",
+        noise: "Deterministic pseudo noise from a fixed seed formula. Amplitude 3 counts on anchors, 5 counts on pads. Same seed, same cases, every run.",
+        seedFormula: "1000 + illuminantIndex*10000 + phIndex*100 + chlorineIndex*7, with small offsets per region.",
+        variance: "Pad spread supplied as 8 plus a deterministic value up to 5. Pixel level glare, tilt and blur metrics are not generated, so the input quality gate tilt check is not exercised by this benchmark."
+      },
+      reading: {
+        pipeline: "Same anchor check, calibration gain clamp, colour matching and scoring as a photo, through readStrip.",
+        warningDefinition: "Caution or poor severity. Good is not a warning. Unclear is a refusal.",
+        refusals: "Refused cases are excluded from TP, FP, TN and FN and counted separately, so a dark input cannot hide inside the accuracy numbers.",
+        deltaE: "CIEDE2000 against the generated reference pad colour, before and after anchor correction, accepted cases only.",
+        mae: "Mean absolute error on accepted cases only, in pH units and mg/L free chlorine."
+      },
+      resultsSnapshot: {
+        overall: bench.overall,
+        note: "Snapshot computed by syntheticBenchmark() at render time. Rerunning the spec must reproduce these counts exactly."
+      },
+      doesNotTest: [
+        "Real strip chemistry, brand or lot variation, strip expiry or storage.",
+        "Real water matrices, turbidity, temperature, or interfering substances.",
+        "Real phone cameras, image processing, focus, glare, tilt, or compression.",
+        "Dip technique, wait time, or reading a strip past its read window.",
+        "Any certified lab result. There is no lab truth in this benchmark."
+      ],
+      claimGate: "No field accuracy, sensitivity, specificity, or safety claim may be made from this benchmark. Those claims wait for the physical strip protocol below, completed against certified lab results.",
+      disclaimer: BENCHMARK_LABEL
+    };
+  }
+
+  /* ---------- Physical strip protocol (proposed, not yet run) ----------
+     The honest route from synthetic numbers to any real accuracy
+     claim. This protocol has not been run. Until it is completed and
+     reviewed, ClearWell claims no field accuracy at all. */
+  var PHYSICAL_STRIP_PROTOCOL = {
+    version: "clearwell-physical-strip-protocol/1.0",
+    status: "not-yet-run",
+    fieldAccuracyClaimed: false,
+    label: "Physical strip protocol. Proposed and not yet run. No field accuracy is claimed. Screening only, never proof that water is safe.",
+    purpose: "Compare ClearWell strip screening against certified lab results for the exact strip brand people will use, across real phones, lighting, and water sources, before any accuracy claim.",
+    beforeStarting: [
+      "Record the strip brand, product name, lot, expiry, storage conditions, and the maker stated dip and read window. A different brand needs its own run.",
+      "Agree the lab reference methods with a certified lab first, including sample bottles, holding time, and transport. The lab prepares any standards. Nobody improvises chemicals at home.",
+      "Write the analysis plan and claim thresholds down before collecting data, including how refusals and exclusions will be counted. No moving the goalposts after seeing results.",
+      "Get consent from participating households or the school or compound caretaker. Record area labels only, never exact home pins."
+    ],
+    design: [
+      "Paired samples: each water sample is split so the strip screen and the lab test measure the same water on the same day.",
+      "Cover the decision range on purpose: low, usual, and high pH and free chlorine, including values near the warning thresholds where flips matter most.",
+      "Use at least three phone models, including a low cost Android phone, and record phone, lighting, and whether the calibration card was home printed or shop printed.",
+      "Repeat each condition with fresh strips so one bad strip cannot pose as a pattern. Report strip to strip variation, not just the average.",
+      "Blind the reader: the person photographing and reading the strip does not see the lab result until the screening result is locked.",
+      "Log every attempt, including input quality gate refusals, anchor failures, retakes, and abandoned reads, with the reason. Refusals are a result, not missing data.",
+      "Record the SHA-256 image hash and pipeline version for every photo so the exact image behind each result can be checked later without uploading the photo.",
+      "Photograph inside the maker read window and record the actual wait time. Strips read late are logged as protocol deviations, not quietly dropped."
+    ],
+    sampleSize: "Not fixed here. Set the number of paired samples with the lab or a statistician before starting, powered for the warning sensitivity and specificity the team wants to claim, with confidence intervals. A handful of agreeing samples is a pilot, not validation.",
+    analysis: [
+      "Report pH and free chlorine bias and mean absolute error against the lab, with a Bland Altman style spread, not correlation alone.",
+      "Report warning sensitivity, specificity, false positive and false negative counts with confidence intervals, at the predeclared thresholds.",
+      "Report refusal rate overall and by phone, lighting, and card type, so the gate cannot hide hard conditions.",
+      "Break results down by strip lot, phone, and lighting. A pooled average that hides a failing phone or lot is not acceptable.",
+      "Publish the failures and protocol deviations beside the headline numbers."
+    ],
+    safety: [
+      "Screening never delays a lab test or treatment advice where water is already suspect.",
+      "Follow the strip maker and lab safety instructions for handling samples and standards.",
+      "No result from the protocol is reported to a household as proof that water is safe."
+    ],
+    reportingFields: [
+      "stripBrand", "stripLot", "stripExpiry", "waterSourceType", "areaLabel",
+      "phoneModel", "lighting", "cardPrintType", "waitSeconds",
+      "inputQualityGateStatus", "anchorStatus", "pipelineVersion",
+      "imageSha256", "screeningPh", "screeningChlorineMgL",
+      "labPh", "labChlorineMgL", "labReportId", "deviations"
+    ],
+    claimGate: "Until this protocol is completed, analysed as predeclared, and reviewed, ClearWell must say: synthetic benchmark only, no field accuracy claimed, screening only, never proof that water is safe."
+  };
+  function physicalStripProtocol() {
+    return JSON.parse(JSON.stringify(PHYSICAL_STRIP_PROTOCOL));
+  }
+
   var CONFIDENCE_FLOOR = 0.55;
 
   /*
@@ -645,14 +1086,29 @@
       0, 1
     );
     var anchor = anchorCheck(samples.white, samples.black, variance);
-    if (anchor.status === "warn") confidence = Math.min(confidence, 0.82);
-    if (anchor.status === "fail") confidence = Math.min(confidence, 0.34);
+    var qualityGate = inputQualityGate({
+      white: samples.white, black: samples.black, variance: variance,
+      regions: samples.regions || samples.qualityMetrics || null
+    });
+    if (anchor.status === "warn" || qualityGate.status === "warn") confidence = Math.min(confidence, 0.82);
+    if (anchor.status === "fail" || qualityGate.status === "fail") confidence = Math.min(confidence, 0.34);
     confidence = Math.round(confidence * 1000) / 1000;
 
     var verdict = evaluate({
       ph: phMatch.value, chlorine: clMatch.value, confidence: confidence
     });
-    if (anchor.status === "fail") {
+    if (qualityGate.status === "fail") {
+      verdict = {
+        severity: "unclear",
+        statusLabel: "Do not rely on this result",
+        reason: "Input quality gate failed: " + qualityGate.reasons.join(" ") +
+          (anchor.status === "fail"
+            ? " Calibration anchor check failed: " + anchor.reasons.join("; ") + "." : ""),
+        action: qualityGate.retake,
+        retest: "Retake now, before deciding anything from this strip.",
+        limit: LIMIT_TEXT
+      };
+    } else if (anchor.status === "fail") {
       verdict = {
         severity: "unclear",
         statusLabel: "Do not rely on this result",
@@ -669,6 +1125,8 @@
       confidence: confidence,
       calibrationQuality: cal.quality,
       anchor: anchor,
+      qualityGate: qualityGate,
+      pipelineVersion: PIPELINE_SPEC.version,
       uncertainty: anchor.uncertainty,
       tooDark: cal.tooDark,
       padColours: { ph: phRgb, chlorine: clRgb },
@@ -1406,6 +1864,8 @@
         at: context.checkedAt || null,
         actorRole: sanitiseCustodyText(data.collectorRole, "Household or caretaker", 48),
         location: context.areaLabel,
+        pipelineVersion: PIPELINE_SPEC.version,
+        imageSha256: context.imageSha256 || null,
         note: "Strip screened for pH and free chlorine only. Screening only, never proof that water is safe."
       },
       {
@@ -1469,6 +1929,10 @@
   function verifyLabHandoffJson(payload) {
     if (!payload || typeof payload !== "object") return false;
     if (payload.schemaVersion !== "clearwell.lab-handoff/1.0") return false;
+    if (payload.pipeline && payload.pipeline.version !== PIPELINE_SPEC.version) return false;
+    if (payload.imageCustody && payload.imageCustody.sha256 !== null &&
+        !/^[0-9a-f]{64}$/.test(payload.imageCustody.sha256)) return false;
+    if (payload.imageCustody && payload.imageCustody.pipelineVersion !== PIPELINE_SPEC.version) return false;
     if (!payload.integrity || !payload.integrity.checksum) return false;
     if (labJsonChecksum(payload) !== payload.integrity.checksum) return false;
     var events = payload.chainOfCustody;
@@ -1509,10 +1973,13 @@
         ? "No urgent lab step from this strip alone. Book a certified lab test if warnings repeat, after flooding or repairs, or if taste, colour or smell changes."
         : "Book a certified lab test for this water point and give the lab this sheet. Ask the lab which microbiological and chemical tests fit this source, and follow their instructions for the sample bottle, timing and storage.";
     var areaLabel = area || "Area not saved yet";
+    var imageCustody = imageCustodyRecord(data.imageCustody || reading.imageCustody || {});
+    var qualityGate = reading.qualityGate || null;
     var custody = buildChainOfCustody(data, {
       checkedAt: checkedAt || null,
       areaLabel: areaLabel,
-      receiptCode: alert.receiptCode
+      receiptCode: alert.receiptCode,
+      imageSha256: imageCustody.sha256
     });
     var structured = {
       schemaVersion: "clearwell.lab-handoff/1.0",
@@ -1559,6 +2026,31 @@
         targets: ANCHOR_TARGETS,
         observed: reading.anchor ? reading.anchor.observed : null,
         qualityPercent: Math.round(clamp(Number(reading.calibrationQuality) || 0, 0, 1) * 100)
+      },
+      pipeline: pipelineSpec(),
+      imageCustody: imageCustody,
+      inputQualityGate: qualityGate ? {
+        version: qualityGate.version,
+        status: qualityGate.status,
+        label: qualityGate.label,
+        checks: qualityGate.checks,
+        notMeasured: qualityGate.notMeasured,
+        tiltNote: qualityGate.tiltNote
+      } : {
+        version: INPUT_QUALITY_SPEC.version,
+        status: "not-recorded",
+        label: "Input quality gate result was not recorded for this check.",
+        checks: [],
+        notMeasured: ["exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"],
+        tiltNote: INPUT_QUALITY_SPEC.tiltNote
+      },
+      validation: {
+        syntheticSpecVersion: "clearwell-synthetic-benchmark/1.0",
+        syntheticOnly: true,
+        physicalStripProtocolVersion: PHYSICAL_STRIP_PROTOCOL.version,
+        physicalStripProtocolStatus: PHYSICAL_STRIP_PROTOCOL.status,
+        fieldAccuracyClaimed: false,
+        note: "Synthetic benchmark only. The physical strip protocol has not been run, so no field accuracy is claimed."
       },
       proof: {
         receiptCode: alert.receiptCode,
@@ -1608,6 +2100,21 @@
       "Uncertainty: " + uncertainty.label,
       "Photo confidence: " + Math.round(clamp(Number(reading.confidence) || 0, 0, 1) * 100) + "%",
       "Calibration anchor: " + anchorLabel,
+      "Input quality gate: " + (qualityGate
+        ? qualityGate.label + " Checks: " + qualityGate.checks.map(function (c) {
+            return c.label + " " + c.status;
+          }).join(", ") + "." +
+          (qualityGate.notMeasured.length
+            ? " Not measured: " + qualityGate.notMeasured.join(", ") + "." : "")
+        : "not recorded for this check."),
+      "Pipeline version: " + PIPELINE_SPEC.version,
+      imageCustody.sha256
+        ? "Image SHA-256: " + imageCustody.sha256 + " (" + imageCustody.hashedRepresentation +
+          ", " + imageCustody.byteLength + " bytes, hashed on device, image not uploaded). The hash spots a changed image file. It does not prove time, place, strip authenticity, or that water is safe."
+        : "Image SHA-256: not recorded for this check. No hash is invented here.",
+      "Validation status: synthetic benchmark only (clearwell-synthetic-benchmark/1.0). Physical strip protocol " +
+        PHYSICAL_STRIP_PROTOCOL.version + " is " + PHYSICAL_STRIP_PROTOCOL.status +
+        ", so no field accuracy is claimed.",
       "What this colour means: " + ALERT_THRESHOLDS[severity],
       "Reason: " + (v.reason || "Not recorded."),
       "",
@@ -1649,6 +2156,9 @@
       nextStep: nextStep,
       limit: ALERT_LIMIT,
       chainOfCustody: custody,
+      imageCustody: imageCustody,
+      pipelineVersion: PIPELINE_SPEC.version,
+      qualityGate: qualityGate,
       integrityChecksum: structured.integrity.checksum,
       json: structured,
       jsonText: JSON.stringify(structured, null, 2),
@@ -1676,6 +2186,17 @@
     calibrate: calibrate,
     ANCHOR_TARGETS: ANCHOR_TARGETS,
     anchorCheck: anchorCheck,
+    PIPELINE_SPEC: PIPELINE_SPEC,
+    pipelineSpec: pipelineSpec,
+    INPUT_QUALITY_SPEC: INPUT_QUALITY_SPEC,
+    inputQualitySpec: inputQualitySpec,
+    inputQualityGate: inputQualityGate,
+    sha256Hex: sha256Hex,
+    imageCustodyRecord: imageCustodyRecord,
+    verifyImageCustody: verifyImageCustody,
+    syntheticSpec: syntheticSpec,
+    PHYSICAL_STRIP_PROTOCOL: PHYSICAL_STRIP_PROTOCOL,
+    physicalStripProtocol: physicalStripProtocol,
     sanitiseAreaLabel: sanitiseAreaLabel,
     evaluate: evaluate,
     readStrip: readStrip,

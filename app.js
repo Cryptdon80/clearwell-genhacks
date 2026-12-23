@@ -174,6 +174,8 @@
     uploadedName: null,
     hasImage: false,
     lastResult: null,
+    imageCustody: null,
+    imageCustodyPromise: null,
     retested: false,
     passportArea: "School gate area"
   };
@@ -571,6 +573,103 @@
       "<tbody>" + rows + "</tbody></table></div>";
   }
 
+
+  /* Synthetic spec page: full reproducible specification plus the
+     physical strip protocol. Rendered from core so the page, the
+     tests and the lab JSON cannot drift apart. The protocol status
+     stays not yet run until real paired lab data exists. */
+  function specList(items) {
+    return "<ul class=\"spec-list\">" + items.map(function (item) {
+      return "<li>" + esc(item) + "</li>";
+    }).join("") + "</ul>";
+  }
+  function renderSpec() {
+    var el = $("#spec-root");
+    if (!el || !core.syntheticSpec) return;
+    var spec = core.syntheticSpec();
+    var protocol = core.physicalStripProtocol();
+    var pipeline = core.pipelineSpec();
+    var gate = core.inputQualitySpec();
+    var o = spec.resultsSnapshot.overall;
+    var illuminantRows = spec.generation.illuminants.map(function (item) {
+      return "<tr><th scope=\"row\">" + esc(item.label) + "</th><td>" + esc(item.id) +
+        "</td><td>" + item.tintRgb.join(", ") + "</td></tr>";
+    }).join("");
+    el.innerHTML =
+      '<section class="spec-card" aria-labelledby="synthetic-spec-title">' +
+      '<p class="eyebrow">' + esc(spec.version) + ' &middot; pipeline ' + esc(spec.pipelineVersion) + '</p>' +
+      '<h2 id="synthetic-spec-title">Synthetic illuminant benchmark specification</h2>' +
+      '<p class="spec-alert"><strong>Synthetic benchmark, not field accuracy.</strong> ' + esc(spec.label) + '</p>' +
+      '<div class="benchmark-cards" aria-label="Synthetic spec summary">' +
+      '<article><strong>' + o.cases + '</strong><span>synthetic cases. ' + o.accepted +
+      ' accepted, ' + o.refused + ' refused and counted separately</span></article>' +
+      '<article><strong>' + o.deltaEBefore.mean.toFixed(2) + ' to ' + o.deltaEAfter.mean.toFixed(2) +
+      '</strong><span>mean CIEDE2000 deltaE before and after anchor correction, accepted cases</span></article>' +
+      '<article><strong>TP ' + o.confusion.tp + ' / FP ' + o.confusion.fp + '</strong><span>TN ' +
+      o.confusion.tn + ' / FN ' + o.confusion.fn + ' on accepted synthetic cases only</span></article>' +
+      '<article><strong>No field claim</strong><span>' + esc(spec.claimGate) + '</span></article></div>' +
+      '<h3>How the synthetic cases are generated</h3>' +
+      specList([
+        "Screened parameters: " + spec.generation.screenedParameters.join(" and ") + " only.",
+        "Grid: pH " + spec.generation.grid.ph.join(", ") + ". Free chlorine mg/L " + spec.generation.grid.chlorineMgL.join(", ") + ".",
+        spec.generation.padColours,
+        "Channel cross talk: " + spec.generation.channelCrossTalk,
+        "Noise: " + spec.generation.noise,
+        "Seed formula: " + spec.generation.seedFormula,
+        spec.generation.variance
+      ]) +
+      '<div class="benchmark-table-wrap"><table class="benchmark-table">' +
+      '<caption>Generated illuminants. Tint is an RGB multiplier, not a measured light source.</caption>' +
+      '<thead><tr><th scope="col">Illuminant</th><th scope="col">Id</th><th scope="col">Tint RGB</th></tr></thead>' +
+      '<tbody>' + illuminantRows + '</tbody></table></div>' +
+      '<h3>How they are read and scored</h3>' +
+      specList([spec.reading.pipeline, spec.reading.warningDefinition, spec.reading.refusals,
+        spec.reading.deltaE, spec.reading.mae, spec.resultsSnapshot.note]) +
+      '<h3>What this benchmark does not test</h3>' + specList(spec.doesNotTest) +
+      '</section>' +
+
+      '<section class="spec-card" aria-labelledby="physical-protocol-title">' +
+      '<p class="eyebrow">' + esc(protocol.version) + ' &middot; status: ' + esc(protocol.status) + '</p>' +
+      '<h2 id="physical-protocol-title">Physical strip protocol: proposed, not yet run</h2>' +
+      '<p class="spec-alert"><strong>No field accuracy is claimed.</strong> ' + esc(protocol.label) + '</p>' +
+      '<p>' + esc(protocol.purpose) + '</p>' +
+      '<h3>Before starting</h3>' + specList(protocol.beforeStarting) +
+      '<h3>Design</h3>' + specList(protocol.design) +
+      '<h3>Sample size</h3><p>' + esc(protocol.sampleSize) + '</p>' +
+      '<h3>Analysis, predeclared</h3>' + specList(protocol.analysis) +
+      '<h3>Safety</h3>' + specList(protocol.safety) +
+      '<h3>Reporting fields</h3><p class="spec-fields">' +
+      protocol.reportingFields.map(esc).join(", ") + '</p>' +
+      '<p class="spec-alert"><strong>Claim gate.</strong> ' + esc(protocol.claimGate) + '</p>' +
+      '</section>' +
+
+      '<section class="spec-card" aria-labelledby="pipeline-custody-title">' +
+      '<p class="eyebrow">' + esc(pipeline.version) + '</p>' +
+      '<h2 id="pipeline-custody-title">Input quality gate, pipeline and image custody</h2>' +
+      '<p>' + esc(pipeline.note) + '</p>' +
+      '<h3>Pipeline stages</h3>' + specList(pipeline.stages.map(function (stage) {
+        return stage.id + ": " + stage.version;
+      })) +
+      '<h3>Input quality gate ' + esc(gate.version) + '</h3>' +
+      specList([
+        "Checks: exposure, glare, tilt or shadow gradient, and blur or uneven pads, from the sampled region pixels.",
+        gate.tiltNote,
+        gate.result,
+        "Underexposed below white anchor mean " + gate.thresholds.underexposedWhiteMeanBelow +
+          ". Glare above black anchor mean " + gate.thresholds.glareBlackMeanAbove +
+          " or clipped white pixels inside the black anchor."
+      ]) +
+      '<h3>SHA-256 image custody</h3>' +
+      specList([
+        "Uploaded photos: SHA-256 of the original file bytes, computed on this device. The image is not uploaded. Only the hash travels in the lab handoff.",
+        "Sample strips: SHA-256 of the synthetic sample canvas RGBA pixels, labelled synthetic so it cannot pose as a real photo.",
+        "The hash spots a changed image file. It does not prove when or where a photo was taken, that the strip was real, or that water is safe.",
+        "If no hash was recorded, the handoff says not recorded. ClearWell never invents one."
+      ]) +
+      '<p><a class="btn btn-primary" href="#scan">Check water</a> <a class="btn btn-ghost" href="#home">Back to Home</a></p>' +
+      '</section>';
+  }
+
   /* Print integrity: keep the print class on until the browser says
      printing finished, so a slow print preview cannot lose the sheet
      layout or the calibration card scale. */
@@ -640,7 +739,7 @@
   }
 
   /* ---------- Routing ---------- */
-  var SCREENS = ["home", "scan", "result", "map", "report"];
+  var SCREENS = ["home", "scan", "result", "map", "report", "spec"];
   function route() {
     var name = (location.hash || "#home").replace("#", "");
     if (SCREENS.indexOf(name) === -1) name = "home";
@@ -656,6 +755,7 @@
       else a.removeAttribute("aria-current");
     });
     if (name === "home") { renderPassportHome(); renderBenchmark(); }
+    if (name === "spec") renderSpec();
     if (name === "map") renderMap();
     if (name === "report") renderReport();
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -685,18 +785,12 @@
     state.selectedSample = sample;
     state.uploadedName = null;
     drawSample(sample);
+    recordSampleCustody();
     enableRead("Sample strip: " + sample.name);
-    var white = sampleRegion(core.REGIONS.white);
-    var black = sampleRegion(core.REGIONS.black);
-    var ph = sampleRegion(core.REGIONS.ph);
-    var cl = sampleRegion(core.REGIONS.chlorine);
-    var variance = (ph.std + cl.std) / 2 + (sample.varianceBoost || 0);
-    var reading = core.readStrip({
-      white: white.rgb, black: black.rgb,
-      ph: ph.rgb, chlorine: cl.rgb, variance: variance
-    });
+    var reading = currentReading();
     state.lastResult = {
       reading: reading,
+      imageCustody: state.imageCustody,
       sourceLabel: "Sample strip: " + sample.name,
       date: new Date().toISOString(),
       savedId: null
@@ -863,7 +957,10 @@
     }
   }
 
-  /* Sample the inner part of a region: mean colour and spread. */
+  /* Sample the inner part of a region: mean colour, spread, clipped
+     fractions and quadrant luminance for the input quality gate.
+     Quadrants feed the tilt or shadow gradient proxy. No corner
+     markers are detected and no tilt angle is claimed. */
   function sampleRegion(region) {
     var insetX = region.w * 0.22, insetY = region.h * 0.22;
     var x = Math.floor(W * (region.x + insetX));
@@ -872,9 +969,20 @@
     var h = Math.max(4, Math.floor(H * (region.h - insetY * 2)));
     var data = ctx.getImageData(x, y, w, h).data;
     var sum = [0, 0, 0], sq = [0, 0, 0], n = 0;
-    for (var i = 0; i < data.length; i += 16) { /* every 4th pixel */
-      for (var c = 0; c < 3; c++) { sum[c] += data[i + c]; sq[c] += data[i + c] * data[i + c]; }
-      n++;
+    var clippedWhite = 0, clippedBlack = 0;
+    var quadrantSum = [0, 0, 0, 0], quadrantCount = [0, 0, 0, 0];
+    for (var py = 0; py < h; py += 2) {
+      for (var px = 0; px < w; px += 2) {
+        var i = (py * w + px) * 4;
+        for (var c = 0; c < 3; c++) { sum[c] += data[i + c]; sq[c] += data[i + c] * data[i + c]; }
+        var luminance = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        if (data[i] >= 250 && data[i + 1] >= 250 && data[i + 2] >= 250) clippedWhite++;
+        if (luminance <= 8) clippedBlack++;
+        var quadrant = (py >= h / 2 ? 2 : 0) + (px >= w / 2 ? 1 : 0);
+        quadrantSum[quadrant] += luminance;
+        quadrantCount[quadrant]++;
+        n++;
+      }
     }
     var mean = sum.map(function (v) { return v / n; });
     var std = mean.map(function (m, c) {
@@ -882,8 +990,72 @@
     });
     return {
       rgb: mean.map(Math.round),
-      std: (std[0] + std[1] + std[2]) / 3
+      std: (std[0] + std[1] + std[2]) / 3,
+      clippedWhite: n ? clippedWhite / n : 0,
+      clippedBlack: n ? clippedBlack / n : 0,
+      quadrants: quadrantSum.map(function (v, q) {
+        return quadrantCount[q] ? Math.round((v / quadrantCount[q]) * 10) / 10 : 0;
+      })
     };
+  }
+
+  function currentRegions() {
+    return {
+      white: sampleRegion(core.REGIONS.white),
+      black: sampleRegion(core.REGIONS.black),
+      ph: sampleRegion(core.REGIONS.ph),
+      chlorine: sampleRegion(core.REGIONS.chlorine)
+    };
+  }
+  function currentReading() {
+    var regions = currentRegions();
+    var variance = (regions.ph.std + regions.chlorine.std) / 2 +
+      (state.selectedSample ? state.selectedSample.varianceBoost : 0);
+    return core.readStrip({
+      white: regions.white.rgb, black: regions.black.rgb,
+      ph: regions.ph.rgb, chlorine: regions.chlorine.rgb,
+      variance: variance, regions: regions
+    });
+  }
+
+  /* SHA-256 image custody, computed on this device. Uploaded photos
+     hash the original file bytes. Sample strips hash the synthetic
+     canvas pixels and are labelled synthetic. The image itself is
+     never uploaded. */
+  function recordSampleCustody() {
+    try {
+      var pixels = ctx.getImageData(0, 0, W, H).data;
+      state.imageCustody = core.imageCustodyRecord({
+        sha256: core.sha256Hex(pixels),
+        byteLength: pixels.length,
+        sourceKind: "synthetic-sample",
+        hashedRepresentation: "synthetic sample canvas RGBA pixels"
+      });
+    } catch (e) {
+      state.imageCustody = core.imageCustodyRecord({});
+    }
+    state.imageCustodyPromise = null;
+    return state.imageCustody;
+  }
+  function recordUploadCustody(file) {
+    state.imageCustody = null;
+    if (!file || !file.arrayBuffer) {
+      state.imageCustody = core.imageCustodyRecord({});
+      state.imageCustodyPromise = null;
+      return;
+    }
+    state.imageCustodyPromise = file.arrayBuffer().then(function (buffer) {
+      state.imageCustody = core.imageCustodyRecord({
+        sha256: core.sha256Hex(buffer),
+        byteLength: buffer.byteLength,
+        sourceKind: "uploaded-photo",
+        hashedRepresentation: "original uploaded file bytes"
+      });
+      return state.imageCustody;
+    }).catch(function () {
+      state.imageCustody = core.imageCustodyRecord({});
+      return state.imageCustody;
+    });
   }
 
   function setProgress(step) {
@@ -931,19 +1103,45 @@
     requestAnimationFrame(step);
   }
 
+  function updateQualityGatePanel(gate) {
+    var panel = $("#quality-gate");
+    var list = $("#quality-checks");
+    var badge = $("#quality-gate-badge");
+    var note = $("#quality-gate-note");
+    if (!panel || !list || !gate) return;
+    panel.setAttribute("data-gate-status", gate.status);
+    if (badge) badge.textContent = gate.status === "fail" ? "Gate failed. Retake needed"
+      : gate.status === "warn" ? "Gate passed with caution" : "Gate passed";
+    list.innerHTML = gate.checks.map(function (check) {
+      return '<li class="quality-check quality-' + esc(check.status) + '">' +
+        "<strong>" + esc(check.label) + ' <span>' + esc(check.status) + "</span></strong>" +
+        "<span>" + esc(check.detail) + "</span></li>";
+    }).join("");
+    if (note) {
+      var custody = state.imageCustody;
+      note.textContent = gate.retake + " " + gate.tiltNote + " " +
+        (custody && custody.sha256
+          ? "Image SHA-256 " + custody.sha256.slice(0, 16) + "... (" +
+            custody.hashedRepresentation + ", hashed on device, image not uploaded). Pipeline " +
+            custody.pipelineVersion + "."
+          : "Image SHA-256 is being computed on this device. The image is not uploaded.");
+    }
+  }
+
   function updateAnchorPanel() {
     var statusEl = $("#anchor-status");
     var uncEl = $("#anchor-uncertainty");
     var obsEl = $("#anchor-observed");
     var panel = $("#anchor-panel");
     if (!statusEl || !state.hasImage) return;
-    var white = sampleRegion(core.REGIONS.white);
-    var black = sampleRegion(core.REGIONS.black);
-    var ph = sampleRegion(core.REGIONS.ph);
-    var cl = sampleRegion(core.REGIONS.chlorine);
-    var variance = (ph.std + cl.std) / 2 +
+    var regions = currentRegions();
+    var white = regions.white, black = regions.black;
+    var variance = (regions.ph.std + regions.chlorine.std) / 2 +
       (state.selectedSample ? state.selectedSample.varianceBoost : 0);
     var anchor = core.anchorCheck(white.rgb, black.rgb, variance);
+    updateQualityGatePanel(core.inputQualityGate({
+      white: white.rgb, black: black.rgb, variance: variance, regions: regions
+    }));
     if (panel) panel.setAttribute("data-anchor-status", anchor.status);
     statusEl.textContent = anchor.label + " Lighting: " + anchor.lighting + "." +
       (anchor.reasons.length ? " " + anchor.reasons.join("; ") + "." : "") +
@@ -990,6 +1188,7 @@
       state.uploadedName = null;
       $("#upload-name").textContent = "";
       drawSample(sample);
+      recordSampleCustody();
       enableRead("Sample strip: " + sample.name);
       $("#scan-hint").textContent = "Sample loaded inside the frame. Tap Read this strip.";
       $("#frame").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
@@ -1001,6 +1200,7 @@
   $("#photo-input").addEventListener("change", function (e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
+    recordUploadCustody(file);
     var url = URL.createObjectURL(file);
     var img = new Image();
     img.onload = function () {
@@ -1037,18 +1237,11 @@
       setTimeout(function () { setProgress(i); }, reduceMotion ? 0 : i * 340);
     });
     setTimeout(function () {
-      var white = sampleRegion(core.REGIONS.white);
-      var black = sampleRegion(core.REGIONS.black);
-      var ph = sampleRegion(core.REGIONS.ph);
-      var cl = sampleRegion(core.REGIONS.chlorine);
-      var variance = (ph.std + cl.std) / 2 +
-        (state.selectedSample ? state.selectedSample.varianceBoost : 0);
-      var reading = core.readStrip({
-        white: white.rgb, black: black.rgb,
-        ph: ph.rgb, chlorine: cl.rgb, variance: variance
-      });
+      var finish = function () {
+      var reading = currentReading();
       state.lastResult = {
         reading: reading,
+        imageCustody: state.imageCustody,
         sourceLabel: state.sourceLabel || "Strip photo",
         date: new Date().toISOString(),
         savedId: null
@@ -1059,6 +1252,9 @@
       readBtn.textContent = "Read this strip";
       renderResult();
       location.hash = "#result";
+      };
+      if (state.imageCustodyPromise) state.imageCustodyPromise.then(finish, finish);
+      else finish();
     }, reduceMotion ? 30 : 1080);
   });
 
@@ -1091,6 +1287,7 @@
       area: r.area,
       date: r.date,
       countdown: core.countdownLabel(core.retestDue(r.reading.verdict.severity, r.date)),
+      imageCustody: r.imageCustody,
       sourceType: r.sourceType
     };
   }
@@ -1206,6 +1403,22 @@
       '<div class="lab-receipt"><small>Receipt code</small><strong>' +
       esc(sheet.receiptCode) + "</strong><span>" + esc(sheet.checkedLabel) + "</span></div></div>" +
       '<pre class="lab-text" id="lab-handoff-text" tabindex="0">' + esc(sheet.text) + "</pre>" +
+      '<div class="custody-box image-custody-box"><h3>Input quality gate and image custody</h3>' +
+      (sheet.qualityGate
+        ? '<p><strong>' + esc(sheet.qualityGate.label) + '</strong> ' +
+          sheet.qualityGate.checks.map(function (check) {
+            return esc(check.label) + ": " + esc(check.status);
+          }).join(". ") + ". " + esc(sheet.qualityGate.tiltNote) + "</p>"
+        : "<p>Input quality gate result was not recorded for this check.</p>") +
+      (sheet.imageCustody && sheet.imageCustody.sha256
+        ? '<p>Pipeline <strong>' + esc(sheet.pipelineVersion) + '</strong>. Image SHA-256 ' +
+          '<code class="sha-code">' + esc(sheet.imageCustody.sha256) + "</code> (" +
+          esc(sheet.imageCustody.hashedRepresentation) + ", " + sheet.imageCustody.byteLength +
+          " bytes, hashed on device, image not uploaded). The hash spots a changed image file. " +
+          "It does not prove time, place, strip authenticity, or that water is safe.</p>"
+        : "<p>Image SHA-256 not recorded for this check. No hash is invented here. Pipeline " +
+          esc(sheet.pipelineVersion) + ".</p>") +
+      '<p>Validation: synthetic benchmark only. Physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec page</a>.</p></div>' +
       '<div class="custody-box"><h3>Chain of custody</h3>' +
       "<p>Screened and handoff prepared are recorded now. Lab receipt and lab result stay pending for the certified lab to complete. The structured JSON carries the same chain with linked event hashes.</p>" +
       '<ol class="custody-list">' + custody + "</ol>" +

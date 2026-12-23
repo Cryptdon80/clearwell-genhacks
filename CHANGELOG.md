@@ -1,5 +1,14 @@
 # Changelog
 
+## Third Arena review fixes, 23 December 2026
+
+- Added an input quality gate (`clearwell-input-quality/1.0`) on the scan screen and in `readStrip`: exposure (underexposed white anchor, pads clipped to white or black), glare (lifted black anchor or clipped white pixels inside it), tilt or shadow gradient from anchor quadrant brightness, and blur or uneven pads. A failed gate refuses the verdict with a specific retake. Tilt is a brightness proxy only: no corner markers are detected and no tilt angle is claimed. Not measured checks are named, never silently passed.
+- Added SHA-256 image custody with pipeline version `clearwell-pipeline/3.0`: uploaded photos hash the original file bytes on the device, sample strips hash the synthetic canvas pixels and are labelled synthetic, the image is never uploaded, and only the hash travels in the lab sheet, structured JSON and chain of custody. A missing hash is recorded as not recorded, never invented. The hash spots a changed image file. It does not prove time, place, strip authenticity, or that water is safe.
+- Added a synthetic spec page (`#spec`, `clearwell-synthetic-benchmark/1.0`): the full reproducible benchmark specification with grid, illuminant tints, cross talk, deterministic noise and seed formula, scoring and refusal rules, results snapshot, and what the benchmark does not test. Labelled synthetic, not field accuracy.
+- Published the physical strip protocol (`clearwell-physical-strip-protocol/1.0`) on the spec page: paired strip and certified lab samples, exact brand and lot recording, blinding, phones and lighting matrix, refusal logging, SHA-256 and pipeline logging, predeclared analysis with confidence intervals, and reporting fields. Status is not yet run, so no field accuracy is claimed. No fake accuracy anywhere.
+- Added `tests/review3.test.js`, including SHA-256 against Node crypto and gate refusal cases. Suite now passes 51/51. Synthetic benchmark counts are unchanged: 336 cases, 278 accepted, 58 refused.
+- Landing still opens Home. No em dash in changed surfaces. Optional Google sign in still never gates the demo.
+
 ## Second Arena review fixes, 23 December 2026
 
 - Added a synthetic illuminant benchmark on Home and in `core.js`: generated pH and free chlorine pad colours under 7 generated illuminants, CIEDE2000 deltaE before and after anchor correction, MAE, warning TP, FP, TN and FN, precision, recall, false positive rate, and refusals counted separately. Labelled synthetic, not field accuracy, screening only, never proof that water is safe.

@@ -23,6 +23,7 @@
     <a href="#scan" data-nav="scan"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.2s6.2 6.7 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.3 6.2-11 6.2-11Z"/><path d="m9.2 14.2 2 2 3.8-4"/></svg></span>Check water</a>
     <a href="#map" data-nav="map"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.8-5.4-6.8-11A6.8 6.8 0 0 1 12 3.2 6.8 6.8 0 0 1 18.8 10c0 5.6-6.8 11-6.8 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></span>Community map</a>
     <a href="#report" data-nav="report"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3.8h6.2L17.8 8v12.2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><path d="M13 3.8V8h4.8"/><path d="M9 12h6M9 15.8h6"/></svg></span>Report</a>
+    <a href="#spec" data-nav="spec"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3.5h6M10 3.5v5.2L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.7V3.5"/><path d="M7.5 14h9"/></svg></span>Spec</a>
   </nav>
   <span class="google-auth google-auth-bar" data-google-auth="bar"></span>
   <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
@@ -38,6 +39,7 @@
     <a href="#scan" data-nav="scan">Check water</a>
     <a href="#map" data-nav="map">Community map</a>
     <a href="#report" data-nav="report">Report</a>
+    <a href="#spec" data-nav="spec">Synthetic spec and physical protocol</a>
   </nav>
   <a class="btn btn-primary mobile-menu-cta" href="#scan">Check water <span aria-hidden="true">&#8594;</span></a>
   <div class="google-auth google-auth-menu" data-google-auth="menu"></div>
@@ -248,6 +250,7 @@
         <p class="benchmark-loading">Running the synthetic benchmark on this device.</p>
       </div>
       <p class="benchmark-method">Warning means caution or poor. TP, FP, TN and FN count accepted synthetic cases only. Refusals are counted separately, so a dark photo cannot hide inside the accuracy numbers. Real accuracy still needs field testing with the exact local strip brand and certified lab comparison.</p>
+      <p class="benchmark-method"><a href="#spec">Open the synthetic spec page</a> for the full reproducible specification, what it does not test, and the physical strip protocol that must run before any field accuracy claim. That protocol is not yet run.</p>
     </section>
 
     <div class="limit-band" role="note" data-reveal>
@@ -291,6 +294,24 @@
           </div>
           <p class="anchor-status" id="anchor-status" aria-live="polite">Choose a sample strip or upload a photo. The anchor and lighting check runs before pads are trusted.</p>
           <p class="anchor-uncertainty" id="anchor-uncertainty">Uncertainty is shown with every result. A weak anchor widens it. A failed anchor means no number is offered.</p>
+        </section>
+
+        <section class="quality-gate" id="quality-gate" aria-labelledby="quality-gate-title" data-gate-status="waiting">
+          <div class="quality-gate-head">
+            <div>
+              <p class="eyebrow">Input quality gate</p>
+              <h2 id="quality-gate-title">Glare, tilt and exposure checked before pads are trusted.</h2>
+              <p>Gate <strong>clearwell-input-quality/1.0</strong>, pipeline <strong>clearwell-pipeline/3.0</strong>. A failed gate refuses the verdict and asks for a retake. Tilt is a brightness proxy from the anchor quadrants. No corner markers are detected and no tilt angle is claimed.</p>
+            </div>
+            <span class="quality-gate-badge" id="quality-gate-badge">Waiting for a photo</span>
+          </div>
+          <ul class="quality-checks" id="quality-checks" aria-live="polite">
+            <li><strong>Exposure</strong><span>Waiting. Underexposed or clipped pads fail.</span></li>
+            <li><strong>Glare</strong><span>Waiting. A lifted black anchor fails.</span></li>
+            <li><strong>Tilt or shadow gradient</strong><span>Waiting. Uneven anchor quadrants fail. Proxy only, no angle claimed.</span></li>
+            <li><strong>Blur or uneven pads</strong><span>Waiting. Very uneven pad colour fails.</span></li>
+          </ul>
+          <p class="quality-gate-note" id="quality-gate-note">Choose a sample strip or upload a photo. The gate runs on this device. Your photo is hashed with SHA-256 for custody and is not uploaded.</p>
         </section>
 
         <section class="calibration-spec" id="calibration-spec" aria-labelledby="calibration-spec-title">
@@ -347,7 +368,7 @@
         <div class="sample-grid" id="sample-grid" role="group" aria-label="Sample strips"></div>
 
         <h2 class="side-title">Your own photo</h2>
-        <p class="side-note">Photograph the strip and card inside the frame outline, then upload it here. The photo stays on this device. Nothing is sent anywhere.</p>
+        <p class="side-note">Photograph the strip and card inside the frame outline, then upload it here. The photo stays on this device. Nothing is sent anywhere. ClearWell computes a SHA-256 hash of the original file bytes on this device for image custody. Only the hash travels in the lab handoff.</p>
         <label class="btn btn-ghost btn-block upload-label" for="photo-input">Upload a strip photo</label>
         <input id="photo-input" type="file" accept="image/*" capture="environment" hidden>
         <p class="upload-name" id="upload-name" aria-live="polite"></p>
@@ -396,6 +417,22 @@
       <p class="lede">A clean summary for a school group, compound chat or the person responsible for the water point. It carries the readings, the action and the limit, so it cannot be forwarded as proof that water is safe.</p>
     </div>
     <div id="report-root"></div>
+  </section>
+
+  <!-- SPEC -->
+  <section class="screen" id="screen-spec" aria-labelledby="spec-title" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">Synthetic spec page</p>
+      <h1 id="spec-title">What the numbers mean, and what they do not.</h1>
+      <p class="lede"><strong>Synthetic benchmark, not field accuracy.</strong> This page publishes the full reproducible synthetic specification, the physical strip protocol that must run before any real accuracy claim, and the pipeline and image custody versions. The physical protocol is <strong>not yet run</strong>, so no field accuracy is claimed. Screening only, never proof that water is safe.</p>
+    </div>
+    <div id="spec-root" aria-live="polite">
+      <p class="benchmark-loading">Loading the synthetic specification and physical strip protocol.</p>
+    </div>
+    <div class="limit-band" role="note">
+      <strong>Claim gate.</strong>
+      <span>Until the physical strip protocol is completed against certified lab results and reviewed, ClearWell must say synthetic benchmark only, no field accuracy claimed, screening only, never proof that water is safe.</span>
+    </div>
   </section>
 
 </main>
