@@ -2,7 +2,7 @@ name: Extract uploaded zip
 on:
   push:
     paths:
-      - 'clearwell-google-optional.zip'
+      - 'clearwell-landing-home.zip'
 permissions:
   contents: write
 jobs:
@@ -14,7 +14,7 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/extract && mkdir -p /tmp/extract
-          unzip -q -o clearwell-google-optional.zip -d /tmp/extract
+          unzip -q -o clearwell-landing-home.zip -d /tmp/extract
           SRC=/tmp/extract
           if [ ! -f "$SRC/index.html" ] && [ ! -f "$SRC/package.json" ]; then
             COUNT=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type d | wc -l)
@@ -25,13 +25,15 @@ jobs:
           fi
           echo "Extracting from: $SRC"
           find "$SRC" -maxdepth 2 | head -100
-          rsync -a --exclude '.git/' --exclude 'clearwell-google-optional.zip' "$SRC"/ ./
-          rm -f clearwell-google-optional.zip
+          cp firebase-config.js /tmp/firebase-config.js.live
+          rsync -a --exclude '.git/' --exclude 'clearwell-landing-home.zip' --exclude 'firebase-config.js' "$SRC"/ ./
+          cp /tmp/firebase-config.js.live firebase-config.js
+          rm -f clearwell-landing-home.zip
       - name: Commit extracted files
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           if git diff --cached --quiet; then echo 'No changes'; exit 0; fi
-          git commit -m 'Extract clearwell-google-optional.zip'
+          git commit -m 'Extract clearwell-landing-home.zip'
           git push
