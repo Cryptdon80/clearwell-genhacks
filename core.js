@@ -777,6 +777,152 @@
     return lines.join("\n");
   }
 
+  /* ---------- Neighbour Alert slip ----------
+     Winner pattern, made original for ClearWell: a result only helps
+     the street if it can travel without the app. The slip turns one
+     screening into copy ready plain text for SMS or WhatsApp, with a
+     traffic light colour word, an area only location, the two pad
+     readings, one safe next step, a retest date and the same Proof
+     Thread receipt code. Treatment guidance stays general: boil,
+     filter, use a treated source, or book a lab test. It makes no
+     medical claim and never calls the water safe. */
+  var ALERT_COLOURS = {
+    good: { id: "green", label: "GREEN", hex: "#1d9d6c" },
+    caution: { id: "yellow", label: "YELLOW", hex: "#e08a00" },
+    poor: { id: "red", label: "RED", hex: "#d92d20" },
+    unclear: { id: "grey", label: "GREY, NO VERDICT", hex: "#8aa39b" }
+  };
+  var ALERT_LIMIT =
+    "Screening only. This strip checks pH and free chlorine only. It cannot detect bacteria, viruses, lead or many chemicals, so this alert is never proof that water is safe.";
+
+  function alertDateLabel(iso, withTime) {
+    var d = new Date(iso);
+    if (!isFinite(d.getTime())) return "date not set";
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var label = d.getUTCDate() + " " + months[d.getUTCMonth()] + " " + d.getUTCFullYear();
+    if (!withTime) return label;
+    var hh = ("0" + d.getUTCHours()).slice(-2);
+    var mm = ("0" + d.getUTCMinutes()).slice(-2);
+    return label + ", " + hh + ":" + mm + " UTC";
+  }
+
+  function alertGuidance(severity, ph, chlorine) {
+    if (severity === "unclear") {
+      return {
+        nextStep: "Do not decide from this photo. Retake it in bright, even light. Use a known treated source meanwhile if you are unsure.",
+        steps: [
+          { id: "retake", label: "Retake", detail: "Bright, even light, strip flat beside the calibration card." },
+          { id: "source", label: "Treated source", detail: "Use a known treated source while the result is unclear." },
+          { id: "lab", label: "Lab test", detail: "Book a certified lab test if clear photos keep warning." }
+        ]
+      };
+    }
+    if (severity === "poor") {
+      return {
+        nextStep: "Do not drink this water yet. Use a treated source if you can and tell the caretaker or local authority. Boiling or filtering may not fix pH or chemical issues, so do not rely on them alone here. Retest with a fresh strip and book a certified lab test if it repeats.",
+        steps: [
+          { id: "source", label: "Treated source", detail: "Use a treated source until a retest and lab result say otherwise." },
+          { id: "boil-filter", label: "Boil or filter", detail: "General steps only. They may not fix pH or chemical issues." },
+          { id: "lab", label: "Lab test", detail: "A repeat warning needs a certified lab test." }
+        ]
+      };
+    }
+    if (severity === "caution") {
+      var phOut = ph < 6.5 || ph > 8.5;
+      return {
+        nextStep: phOut
+          ? "Boil or use a suitable filter before drinking where you can, store it in a clean covered container, then retest. Boiling or filtering may not correct pH, so book a certified lab test if the warning repeats."
+          : "Boil or use a suitable filter before drinking where you can, store it in a clean covered container, then retest with a fresh strip. Book a certified lab test if the warning repeats.",
+        steps: [
+          { id: "boil", label: "Boil", detail: "Bring drinking water to a rolling boil where you can, then cool it covered." },
+          { id: "filter", label: "Filter", detail: "Use a suitable filter as directed, and keep stored water covered." },
+          { id: "lab", label: "Lab test", detail: "Repeated warnings should go to a certified lab." }
+        ]
+      };
+    }
+    return {
+      nextStep: "Keep your normal safe storage and handling, with water covered and cups clean. Check again after heavy rain, repairs, or any change in taste or colour.",
+      steps: [
+        { id: "store", label: "Store covered", detail: "Clean, covered storage and clean cups, as usual." },
+        { id: "retest", label: "Retest", detail: "Routine retest in one week, sooner after rain or repairs." },
+        { id: "lab", label: "Lab test", detail: "Book a lab test if warnings start to repeat." }
+      ]
+    };
+  }
+
+  function neighbourAlert(input) {
+    var data = input || {};
+    var reading = data.reading || data;
+    var v = reading.verdict || data.verdict || {};
+    var severity = ALERT_COLOURS[v.severity] ? v.severity : "unclear";
+    var unclear = severity === "unclear";
+    var colour = ALERT_COLOURS[severity];
+    var ph = unclear ? null : Math.round(Number(reading.ph) * 10) / 10;
+    var chlorine = unclear ? null : Math.round(Number(reading.chlorine) * 10) / 10;
+    var area = String(data.area || "").trim().replace(/\s+/g, " ").slice(0, 48);
+    var rounded = null;
+    if (data.location) rounded = roundLocation(Number(data.location.lat), Number(data.location.lng));
+    else if (typeof data.lat === "number" && typeof data.lng === "number") {
+      rounded = roundLocation(data.lat, data.lng);
+    }
+    var areaLabel = area || "Area not saved yet";
+    var areaNote = rounded
+      ? "about " + rounded.lat.toFixed(2) + ", " + rounded.lng.toFixed(2) + ", area only"
+      : "area only, no exact home pin";
+    var checkedAt = String(data.date || "").trim();
+    var retestAt = data.retestAt || (checkedAt ? retestDue(severity, checkedAt) : null);
+    var guidance = alertGuidance(severity, ph, chlorine);
+    var receiptCode = proofThread({
+      reading: reading,
+      sourceLabel: data.sourceLabel || data.source,
+      area: area,
+      date: checkedAt,
+      countdown: data.countdown
+    }).code;
+    var lines = [
+      "ClearWell Neighbour Alert [" + colour.label + "]",
+      "Area: " + areaLabel + " (" + areaNote + ")",
+      "Checked: " + alertDateLabel(checkedAt, false),
+      "Result: " + (v.statusLabel || "Do not rely on this result"),
+      unclear
+        ? "pH: not read. Free chlorine: not read."
+        : "pH " + ph.toFixed(1) + " | Free chlorine " + chlorine.toFixed(1) + " mg/L",
+      "Next: " + guidance.nextStep,
+      "Retest by: " + alertDateLabel(retestAt, true),
+      "Receipt: " + receiptCode,
+      "Limit: " + ALERT_LIMIT,
+      "Please pass this to neighbours who use this water point."
+    ];
+    var text = lines.join("\n");
+    return {
+      name: "Neighbour Alert",
+      severity: severity,
+      colour: colour,
+      statusLabel: v.statusLabel || "Do not rely on this result",
+      area: areaLabel,
+      areaSaved: !!area,
+      areaNote: areaNote,
+      roundedLocation: rounded,
+      ph: ph,
+      chlorine: chlorine,
+      checkedAt: checkedAt || null,
+      checkedLabel: alertDateLabel(checkedAt, false),
+      retestAt: retestAt,
+      retestLabel: alertDateLabel(retestAt, true),
+      nextStep: guidance.nextStep,
+      guidance: guidance.steps,
+      receiptCode: receiptCode,
+      limit: ALERT_LIMIT,
+      text: text,
+      charCount: text.length
+    };
+  }
+
+  function neighbourAlertText(input) {
+    return neighbourAlert(input).text;
+  }
+
   return {
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
@@ -812,6 +958,9 @@
     proofFingerprint: proofFingerprint,
     proofThread: proofThread,
     verifyProofThread: verifyProofThread,
-    proofThreadText: proofThreadText
+    proofThreadText: proofThreadText,
+    ALERT_LIMIT: ALERT_LIMIT,
+    neighbourAlert: neighbourAlert,
+    neighbourAlertText: neighbourAlertText
   };
 });

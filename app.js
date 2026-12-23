@@ -239,6 +239,15 @@
       film: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/>',
       freeze: '<path d="M12 3v18M5 7l14 10M19 7L5 17"/><path d="m9.5 5 2.5 2 2.5-2M9.5 19l2.5-2 2.5 2"/>',
       check: '<path d="m5 12.5 4.2 4.2L19 7"/>',
+      message: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9A1.5 1.5 0 0 1 18.5 16H9l-5 4.2V5.5Z"/><path d="M8 8.5h8M8 11.8h5"/>',
+      copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>',
+      flame: '<path d="M12 3.2c.8 3.2-1.2 4.8-2.7 6.3C7.9 11 6.8 12.4 6.8 14.6A5.2 5.2 0 0 0 12 20a5.2 5.2 0 0 0 5.2-5.4c0-1.5-.7-2.8-1.6-4-.5 1-1.2 1.7-2.1 2.2.4-3.2-.2-6.6-1.5-9.6Z"/>',
+      filter: '<path d="M4 5h16l-6.2 7.2V19l-3.6 2v-8.8L4 5Z"/>',
+      flask: '<path d="M10 3.5h4M10.8 3.5v5.2L5.4 18a2 2 0 0 0 1.8 3h9.6a2 2 0 0 0 1.8-3L13.2 8.7V3.5"/><path d="M8 14.5h8"/>',
+      send: '<path d="M21 3.5 10.8 13.7M21 3.5 14.2 21l-3.4-7.3L3.5 10.3 21 3.5Z"/>',
+      eye: '<path d="M2.8 12S6 5.8 12 5.8 21.2 12 21.2 12 18 18.2 12 18.2 2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="3.2"/>',
+      wave: '<path d="M3 12c2.4-4.5 4.8-4.5 7.2 0s4.8 4.5 7.2 0 2.6-3.4 3.6-1.8"/><path d="M3 17.5c2.4-4.5 4.8-4.5 7.2 0s4.8 4.5 7.2 0"/>',
+      scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/>',
       thread: '<path d="M5 4.5c5 0 4 5 8 5s3 5 6 5"/><circle cx="5" cy="4.5" r="1.8"/><circle cx="13" cy="9.5" r="1.8"/><circle cx="19" cy="14.5" r="1.8"/><path d="M5 19.5h14"/>'
     };
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
@@ -644,7 +653,7 @@
       var target = targetId ? document.getElementById(targetId) : null;
       if (target) {
         target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-        if (action === "passport") {
+        if (action === "passport" || action === "alert") {
           var area = $("#area-input");
           if (area && !area.value) area.value = "School gate area";
         }
@@ -1015,6 +1024,61 @@
       '<span>evidence held, gaps named, next owner clear</span></aside></section>';
   }
 
+  /* Neighbour Alert slip: the same result as copy ready plain text
+     for SMS or WhatsApp, so it reaches neighbours without the app.
+     Colour word first, area only, receipt code from Proof Thread. */
+  function neighbourAlertHtml(r) {
+    var alert = core.neighbourAlert(proofInput(r));
+    var guideIcons = {
+      boil: "flame", filter: "filter", "boil-filter": "flame",
+      lab: "flask", retake: "replay", source: "droplet",
+      store: "check", retest: "clock"
+    };
+    var lights = ["green", "yellow", "red"].map(function (id) {
+      var active = alert.colour.id === id;
+      return '<span class="alert-light light-' + id + (active ? " active" : "") +
+        '" aria-hidden="true"></span>';
+    }).join("");
+    var guidance = alert.guidance.map(function (g, index) {
+      return '<li style="--guide-delay:' + (index * 110) + 'ms">' +
+        '<span class="alert-guide-icon" aria-hidden="true">' +
+        icon(guideIcons[g.id] || "check") + "</span><div><strong>" +
+        esc(g.label) + "</strong><small>" + esc(g.detail) + "</small></div></li>";
+    }).join("");
+    return '<section class="neighbour-alert sev-' + alert.severity +
+      '" id="neighbour-alert" aria-labelledby="neighbour-alert-title">' +
+      '<div class="alert-slip"><span class="alert-perforation" aria-hidden="true"></span>' +
+      '<div class="alert-head"><div><p class="result-kicker">' + icon("message") +
+      'Neighbour Alert slip</p>' +
+      '<h2 id="neighbour-alert-title">Warn the street, even without internet.</h2>' +
+      "<p>Copy this plain text slip into SMS or WhatsApp. It carries the colour status, " +
+      "area only, both readings, the next step, retest date and the Proof Thread receipt code. " +
+      "No app needed on the receiving phone.</p></div>" +
+      '<div class="alert-signal" role="img" aria-label="Colour status ' +
+      esc(alert.colour.label) + ', ' + esc(alert.statusLabel) + '">' +
+      '<span class="alert-lights">' + lights + "</span>" +
+      '<strong>' + esc(alert.colour.label) + "</strong>" +
+      "<span>" + esc(alert.statusLabel) + "</span></div></div>" +
+      '<ul class="alert-guidance" aria-label="Safe general next steps">' + guidance + "</ul>" +
+      '<div class="alert-message"><div class="alert-message-head"><span>' +
+      icon("message") + "SMS / WhatsApp ready</span><span>" + alert.charCount +
+      " characters</span></div>" +
+      '<pre class="alert-text" id="neighbour-alert-text" tabindex="0">' +
+      esc(alert.text) + "</pre></div>" +
+      '<div class="alert-foot">' +
+      '<button class="btn btn-primary" id="copy-neighbour-alert" type="button">' +
+      icon("copy") + "Copy Neighbour Alert</button>" +
+      '<button class="btn btn-ghost" id="share-neighbour-alert" type="button">' +
+      icon("send") + "Share alert</button>" +
+      '<span class="copy-note" id="neighbour-alert-note" aria-live="polite">' +
+      (alert.areaSaved
+        ? "Area label included. Receipt " + esc(alert.receiptCode) + " matches Proof Thread."
+        : "Save an area label below and the slip updates before you share widely.") +
+      "</span></div>" +
+      '<p class="alert-limit">' + esc(alert.limit) + "</p>" +
+      "</div></section>";
+  }
+
   function renderResult() {
     var r = state.lastResult;
     if (!r) return;
@@ -1094,6 +1158,8 @@
 
       proofHtml(r) +
 
+      neighbourAlertHtml(r) +
+
       saveBlock +
 
       '<div class="result-actions">' +
@@ -1149,6 +1215,34 @@
       } else fallbackCopy(text, done);
     });
 
+    var alertBtn = $("#copy-neighbour-alert");
+    if (alertBtn) alertBtn.addEventListener("click", function () {
+      var text = core.neighbourAlertText(proofInput(r));
+      function done() {
+        alertBtn.innerHTML = icon("check") + "Alert copied";
+        var note = $("#neighbour-alert-note");
+        if (note) note.textContent = "Paste it into SMS or WhatsApp.";
+        var slip = $("#neighbour-alert");
+        if (slip) {
+          slip.classList.remove("is-copied");
+          void slip.offsetWidth;
+          slip.classList.add("is-copied");
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else fallbackCopy(text, done);
+    });
+    var alertShareBtn = $("#share-neighbour-alert");
+    if (alertShareBtn) alertShareBtn.addEventListener("click", function () {
+      var text = core.neighbourAlertText(proofInput(r));
+      if (navigator.share) {
+        navigator.share({ title: "ClearWell Neighbour Alert", text: text }).catch(function () {});
+      } else if (alertBtn) {
+        alertBtn.click();
+      }
+    });
+
     var form = $("#save-form");
     if (form) {
       form.addEventListener("submit", function (e) {
@@ -1181,7 +1275,8 @@
         if (sourceInput) sourceInput.value = check.source;
         $("#saved-note").innerHTML =
           "Stamped into the Well Passport for " + esc(area) +
-          ". Proof Thread updated. " + '<a href="#map">See the passport and map</a>.';
+          ". Proof Thread and Neighbour Alert updated with the area label. " +
+          '<a href="#map">See the passport and map</a>.';
       });
     }
   }
@@ -1305,7 +1400,9 @@
       "Retest: " + v.retest + " Status: " + (state.retested ? "retested" : "not yet retested") + ".",
       "Limit: " + v.limit,
       "",
-      core.proofThreadText(proofInput(r))
+      core.proofThreadText(proofInput(r)),
+      "",
+      core.neighbourAlertText(proofInput(r))
     ];
     return lines.join("\n");
   }
@@ -1335,6 +1432,9 @@
           "<tr><th>Photo confidence</th><td>" + Math.round(reading.confidence * 100) + "%</td></tr>" +
           "<tr><th>Proof Thread</th><td><strong>" + esc(core.proofThread(proofInput(r)).code) +
             "</strong>. Evidence, gaps and next owners are in the copied report.</td></tr>" +
+          "<tr><th>Neighbour Alert</th><td><strong>" +
+            esc(core.neighbourAlert(proofInput(r)).colour.label) +
+            "</strong>. Copy ready SMS or WhatsApp slip, included in the copied report.</td></tr>" +
           "<tr><th>Why</th><td>" + esc(v.reason) + "</td></tr>" +
           "<tr><th>Next action</th><td>" + esc(v.action) + "</td></tr>" +
           "<tr><th>Retest</th><td>" + esc(v.retest) + " Status: <strong id=\"retest-status\">" +
@@ -1345,6 +1445,7 @@
       (r.area ? passportHtml(core.passportFor(allChecks(), r.area, confirmations()), true) : "") +
       '<div class="report-actions">' +
         '<button class="btn btn-primary" id="copy-report" type="button">Copy report text</button>' +
+        '<button class="btn btn-ghost" id="copy-alert-report" type="button">' + icon("message") + "Copy Neighbour Alert</button>" +
         '<button class="btn btn-ghost" id="copy-warning" type="button">' + icon("share") + "Copy warning card</button>" +
         '<button class="btn btn-ghost" id="print-report" type="button">Print or save PDF</button>' +
         '<button class="btn btn-ghost" id="toggle-retest" type="button">' +
@@ -1355,6 +1456,13 @@
     $("#copy-report").addEventListener("click", function () {
       var text = reportText(r);
       function done() { $("#copy-note").textContent = "Copied. Paste it into any chat."; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else fallbackCopy(text, done);
+    });
+    $("#copy-alert-report").addEventListener("click", function () {
+      var text = core.neighbourAlertText(proofInput(r));
+      function done() { $("#copy-note").textContent = "Neighbour Alert copied. Paste it into SMS or WhatsApp."; }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
       } else fallbackCopy(text, done);

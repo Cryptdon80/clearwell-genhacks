@@ -26,6 +26,7 @@ Built to make the result easier to understand and share:
 - The Invisible Glass X-Ray Reveal starts with a clear glass, because clear looking water can still carry a warning. Reveal blooms filaments for pH and free chlorine only, coloured by status.
 - Play Waterprint turns the result into a short Welltone sound signature, rising within strip range and falling for a poor reading, with visual bars when sound is unavailable.
 - Proof Thread makes the evidence inspectable: six knots from photo evidence and light correction to decision rule, area memory and next proof due. Held, gap, refused and open states stay visible, each knot names its owner, and a receipt code spots changed copies of the recorded fields. It is not a lab certificate.
+- Neighbour Alert turns the result into a copy ready plain text slip for SMS or WhatsApp: GREEN, YELLOW, RED or GREY with no verdict, area only, pH and free chlorine, safe general next steps such as boil, filter, use a treated source or book a certified lab test, a retest date, the Proof Thread receipt code, and the screening limit inside the message. It reaches neighbours without the app or internet and makes no medical claims.
 - Listen to result reads the outcome aloud. Share warning card sends the action, retest countdown and screening limit together, so it cannot be forwarded as proof of safety.
 - Saving a check under an area label stamps it into that water point's Well Passport: timeline, stamps, trend and a live retest countdown. Neighbours can tap I saw this too once.
 - The community map raises a hotspot warning when caution or poor results repeat in one area, and a report view gives a clean summary to copy into a school or compound chat.
@@ -44,7 +45,7 @@ Lighting came first: the same pad photographs differently under a warm bulb and 
 
 ## Accomplishments that we're proud of
 
-The full path works on the live link with no login: scan, calibrated read, plain language result, voice readout, warning card, Well Passport stamp, hotspot map and shareable report. The unclear sample is refused instead of judged. The test suite passes 22/22, covering colour matching at and between chart stops, calibration under warm light and shade, scoring boundaries, unclear image refusal, privacy rounding, hotspot rules, Well Passport stamps, the voice script, warning card honesty, Reaction Reel freeze behaviour, X-Ray Reveal status colours, Welltone bounds, and Proof Thread evidence states, owners, receipt stability and unclear refusal.
+The full path works on the live link with no login: scan, calibrated read, plain language result, voice readout, Neighbour Alert slip, warning card, Well Passport stamp, hotspot map and shareable report. The unclear sample is refused instead of judged. The test suite passes 26/26, covering colour matching at and between chart stops, calibration under warm light and shade, scoring boundaries, unclear image refusal, privacy rounding, hotspot rules, Well Passport stamps, the voice script, warning card honesty, Reaction Reel freeze behaviour, X-Ray Reveal status colours, Welltone bounds, and Proof Thread evidence states, owners, receipt stability and unclear refusal, and Neighbour Alert colour mapping, area rounding, receipt matching and guidance honesty.
 
 ## What we learned
 

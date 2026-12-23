@@ -292,3 +292,84 @@ test("proof thread refuses to dress up an unclear photo as evidence", () => {
   assert.match(proof.knots.find((k) => k.id === "pads").detail, /not read/);
   assert.equal(proof.knots.find((k) => k.id === "memory").state, "open");
 });
+
+test("neighbour alert is copy ready plain text with colour, area, readings and receipt", () => {
+  const reading = syntheticStrip({ ph: 5.3, chlorine: 0 });
+  const input = {
+    reading,
+    sourceLabel: "Sample strip: Old compound well",
+    area: "School gate area",
+    date: "2026-12-23T08:00:00.000Z",
+    location: { lat: 6.5243793, lng: 3.3792057 }
+  };
+  const alert = core.neighbourAlert(input);
+  assert.equal(alert.colour.label, "RED");
+  assert.equal(alert.receiptCode, core.proofThread(input).code);
+  assert.equal(alert.retestAt, "2026-12-23T14:00:00.000Z");
+  assert.match(alert.text, /ClearWell Neighbour Alert \[RED\]/);
+  assert.match(alert.text, /Area: School gate area \(about 6\.52, 3\.38, area only\)/);
+  assert.doesNotMatch(alert.text, /6\.5243793|3\.3792057/);
+  assert.match(alert.text, /pH 5\.3 \| Free chlorine 0\.0 mg\/L/);
+  assert.match(alert.text, /Retest by: 23 Dec 2026, 14:00 UTC/);
+  assert.match(alert.text, new RegExp("Receipt: " + alert.receiptCode));
+  assert.match(alert.text, /never proof that water is safe/);
+  assert.doesNotMatch(alert.text, /safe to drink/i);
+  assert.equal(alert.text.includes(String.fromCharCode(8212)), false);
+  assert.equal(core.neighbourAlertText(input), alert.text);
+});
+
+test("neighbour alert colours follow severity: green, yellow, red, grey", () => {
+  const at = (ph, chlorine, confidence = 0.9) => core.neighbourAlert({
+    ph, chlorine,
+    verdict: core.evaluate({ ph, chlorine, confidence }),
+    area: "Market row",
+    date: "2026-12-23T08:00:00.000Z"
+  });
+  assert.equal(at(7.2, 0.5).colour.label, "GREEN");
+  assert.equal(at(6.1, 0.1).colour.label, "YELLOW");
+  assert.equal(at(5.3, 0).colour.label, "RED");
+  const unclear = at(7.2, 0.5, 0.2);
+  assert.equal(unclear.colour.label, "GREY, NO VERDICT");
+  assert.equal(unclear.ph, null);
+  assert.match(unclear.text, /pH: not read\. Free chlorine: not read\./);
+  assert.match(unclear.text, /Do not decide from this photo/);
+});
+
+test("neighbour alert treatment guidance stays general and honest", () => {
+  const caution = core.neighbourAlert({
+    ph: 7.0, chlorine: 0.1,
+    verdict: core.evaluate({ ph: 7.0, chlorine: 0.1, confidence: 0.9 }),
+    area: "Compound B", date: "2026-12-23T08:00:00.000Z"
+  });
+  assert.match(caution.nextStep, /Boil or use a suitable filter/);
+  assert.match(caution.nextStep, /certified lab test/);
+  assert.deepEqual(caution.guidance.map((g) => g.id), ["boil", "filter", "lab"]);
+
+  const poor = core.neighbourAlert({
+    ph: 5.3, chlorine: 0,
+    verdict: core.evaluate({ ph: 5.3, chlorine: 0, confidence: 0.9 }),
+    area: "Compound B", date: "2026-12-23T08:00:00.000Z"
+  });
+  assert.match(poor.nextStep, /Do not drink this water yet/);
+  assert.match(poor.nextStep, /may not fix pH or chemical issues/);
+  assert.doesNotMatch(poor.text, /will make (it|the water) safe|cures|treats illness/i);
+
+  const good = core.neighbourAlert({
+    ph: 7.2, chlorine: 0.5,
+    verdict: core.evaluate({ ph: 7.2, chlorine: 0.5, confidence: 0.9 }),
+    area: "Market row", date: "2026-12-23T08:00:00.000Z"
+  });
+  assert.match(good.nextStep, /normal safe storage/);
+  assert.equal(good.retestAt, "2026-12-30T08:00:00.000Z");
+});
+
+test("neighbour alert without a saved area says so instead of inventing one", () => {
+  const alert = core.neighbourAlert({
+    ph: 6.1, chlorine: 0.1,
+    verdict: core.evaluate({ ph: 6.1, chlorine: 0.1, confidence: 0.9 }),
+    date: "2026-12-23T08:00:00.000Z"
+  });
+  assert.equal(alert.areaSaved, false);
+  assert.match(alert.text, /Area: Area not saved yet \(area only, no exact home pin\)/);
+  assert.ok(alert.charCount > 200 && alert.charCount < 900);
+});
