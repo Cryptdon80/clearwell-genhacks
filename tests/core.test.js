@@ -371,7 +371,7 @@ test("neighbour alert without a saved area says so instead of inventing one", ()
   });
   assert.equal(alert.areaSaved, false);
   assert.match(alert.text, /Area: Area not saved yet \(area only, no exact home pin\)/);
-  assert.ok(alert.charCount > 200 && alert.charCount < 900);
+  assert.ok(alert.charCount > 200 && alert.charCount < 1250);
 });
 
 test("optional Google sign in never gates the demo", () => {

@@ -176,6 +176,65 @@
     };
   }
 
+
+  /* ---------- Calibration anchor check ----------
+     The white and black squares are reference anchors with known
+     target colours. Before any pad is trusted, the anchors must
+     prove the light is readable: white bright enough, black dark
+     enough, strong contrast between them, and no extreme colour
+     cast or glare. A failed anchor refuses the verdict. A weak
+     anchor widens the stated uncertainty instead of hiding it. */
+  var ANCHOR_TARGETS = { white: [245, 245, 245], black: [35, 35, 35] };
+
+  function anchorCheck(observedWhite, observedBlack, variance) {
+    var cal = calibrate(observedWhite, observedBlack);
+    var white = Array.isArray(observedWhite) ? observedWhite : [0, 0, 0];
+    var black = Array.isArray(observedBlack) ? observedBlack : [255, 255, 255];
+    var whiteMean = cal.whiteMean, blackMean = cal.blackMean;
+    var contrast = whiteMean - blackMean;
+    var cast = Math.max(white[0], white[1], white[2]) -
+      Math.min(white[0], white[1], white[2]);
+    var spread = typeof variance === "number" ? variance : 8;
+    var fails = [], warns = [];
+    if (whiteMean < 80) fails.push("white anchor is too dark, so the light is too dim to read pads");
+    if (contrast < 50) fails.push("white and black anchors are too close, so the card may be missing, shadowed or washed out");
+    if (blackMean > 120) fails.push("black anchor reads grey, so glare or the wrong square is in the frame");
+    if (cast > 115) fails.push("colour cast on the white anchor is too strong to correct honestly");
+    if (!fails.length) {
+      if (whiteMean < 130) warns.push("light is dim, so readings carry wider uncertainty");
+      if (contrast < 110) warns.push("anchor contrast is weak, so check for shadow across the card");
+      if (blackMean > 80) warns.push("black anchor is lifted, so glare may be flattening colours");
+      if (cast > 55) warns.push("warm or cool light cast was corrected from the white anchor");
+      if (spread > 22) warns.push("pad colour is uneven, so blur or shadow may be present");
+    }
+    var status = fails.length ? "fail" : warns.length ? "warn" : "pass";
+    var lighting = whiteMean < 80 ? "Too dark" :
+      blackMean > 120 ? "Glare or card misplaced" :
+      cast > 55 ? "Strong colour cast, corrected" :
+      whiteMean < 130 ? "Dim, usable with care" : "Bright and even enough";
+    var uncertainty = status === "fail"
+      ? { ph: null, chlorine: null, label: "Not read. Anchor failed, so no number is offered." }
+      : status === "warn"
+        ? { ph: 0.4, chlorine: 0.4, label: "About plus or minus 0.4 pH and 0.4 mg/L free chlorine. Treat borderline values as unconfirmed." }
+        : { ph: 0.2, chlorine: 0.2, label: "About plus or minus 0.2 pH and 0.2 mg/L free chlorine. Strip brand, wait time and photo still add error." };
+    return {
+      status: status,
+      passed: status !== "fail",
+      label: status === "fail" ? "Anchor failed. Retake needed." :
+        status === "warn" ? "Anchor passed with caution." : "Anchor passed.",
+      lighting: lighting,
+      targets: ANCHOR_TARGETS,
+      observed: { white: white.slice(0, 3), black: black.slice(0, 3) },
+      whiteMean: whiteMean, blackMean: blackMean, contrast: contrast,
+      colourCast: cast, quality: cal.quality,
+      reasons: fails.length ? fails : warns,
+      retake: status === "fail"
+        ? "Retake in bright, even light. Keep the strip and card flat, fill the frame, and keep shadow and glare off the white and black anchors."
+        : "No retake needed for the anchors. Keep the same light for any retest.",
+      uncertainty: uncertainty
+    };
+  }
+
   var CONFIDENCE_FLOOR = 0.55;
 
   /*
@@ -270,17 +329,32 @@
         steadiness,
       0, 1
     );
+    var anchor = anchorCheck(samples.white, samples.black, variance);
+    if (anchor.status === "warn") confidence = Math.min(confidence, 0.82);
+    if (anchor.status === "fail") confidence = Math.min(confidence, 0.34);
     confidence = Math.round(confidence * 1000) / 1000;
 
     var verdict = evaluate({
       ph: phMatch.value, chlorine: clMatch.value, confidence: confidence
     });
+    if (anchor.status === "fail") {
+      verdict = {
+        severity: "unclear",
+        statusLabel: "Do not rely on this result",
+        reason: "Calibration anchor check failed: " + anchor.reasons.join("; ") + ".",
+        action: anchor.retake,
+        retest: "Retake now, before deciding anything from this strip.",
+        limit: LIMIT_TEXT
+      };
+    }
 
     return {
       ph: Math.round(phMatch.value * 10) / 10,
       chlorine: Math.round(clMatch.value * 10) / 10,
       confidence: confidence,
       calibrationQuality: cal.quality,
+      anchor: anchor,
+      uncertainty: anchor.uncertainty,
       tooDark: cal.tooDark,
       padColours: { ph: phRgb, chlorine: clRgb },
       matchDistance: { ph: phMatch.distance, chlorine: clMatch.distance },
@@ -713,8 +787,12 @@
       },
       {
         id: "calibration", label: "Light corrected",
-        state: calibration >= 55 ? "held" : "gap",
-        detail: "Calibration card quality " + calibration + "%. Colour gains stayed inside safe limits.",
+        state: reading.anchor && reading.anchor.status === "fail" ? "gap" :
+          calibration >= 55 ? "held" : "gap",
+        detail: reading.anchor
+          ? reading.anchor.label + " Lighting: " + reading.anchor.lighting +
+            ". Card quality " + calibration + "%. " + reading.anchor.uncertainty.label
+          : "Calibration card quality " + calibration + "%. Colour gains stayed inside safe limits.",
         owner: "ClearWell checked"
       },
       {
@@ -777,6 +855,16 @@
     return lines.join("\n");
   }
 
+
+  /* Area labels only. Strip coordinate-like text a user may paste,
+     so an alert or lab sheet never carries a precise location. */
+  function sanitiseAreaLabel(label) {
+    var text = String(label || "").trim().replace(/\s+/g, " ");
+    text = text.replace(/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/g, "").trim();
+    text = text.replace(/\s{2,}/g, " ").replace(/^[,;:\s]+|[,;:\s]+$/g, "");
+    return text.slice(0, 48);
+  }
+
   /* ---------- Neighbour Alert slip ----------
      Winner pattern, made original for ClearWell: a result only helps
      the street if it can travel without the app. The slip turns one
@@ -794,6 +882,20 @@
   };
   var ALERT_LIMIT =
     "Screening only. This strip checks pH and free chlorine only. It cannot detect bacteria, viruses, lead or many chemicals, so this alert is never proof that water is safe.";
+
+  /* Guardrails: calm wording, clear thresholds, confirmation for
+     RED, and an expiry so an old slip is not forwarded as news. */
+  var ALERT_CALM =
+    "Please stay calm. This is one strip screening, not a confirmed contamination result.";
+  var ALERT_THRESHOLDS = {
+    good: "GREEN means pH 6.5 to 8.5 and free chlorine 0.2 to 1.5 mg/L on this strip. It does not prove water is safe.",
+    caution: "YELLOW means pH outside 6.5 to 8.5, or free chlorine below 0.2 or above 1.5 mg/L, without reaching RED. Treat, then retest.",
+    poor: "RED means pH below 5.5 or above 9.0, or free chlorine above 5 mg/L on this strip.",
+    unclear: "GREY means the photo or calibration anchors were not clear enough, so no verdict was given. Retake before deciding."
+  };
+  var ALERT_EXPIRY_HOURS = { unclear: 6, poor: 24, caution: 48, good: 168 };
+  var ALERT_CONFIRM_RED =
+    "Confirm before spreading widely: retest with a fresh strip, ask a neighbour or caretaker to check the same point, and book a certified lab test if RED repeats.";
 
   function alertDateLabel(iso, withTime) {
     var d = new Date(iso);
@@ -822,6 +924,7 @@
       return {
         nextStep: "Do not drink this water yet. Use a treated source if you can and tell the caretaker or local authority. Boiling or filtering may not fix pH or chemical issues, so do not rely on them alone here. Retest with a fresh strip and book a certified lab test if it repeats.",
         steps: [
+          { id: "confirm", label: "Confirm first", detail: "Retest with a fresh strip and ask a neighbour or caretaker to check the same point before spreading this widely." },
           { id: "source", label: "Treated source", detail: "Use a treated source until a retest and lab result say otherwise." },
           { id: "boil-filter", label: "Boil or filter", detail: "General steps only. They may not fix pH or chemical issues." },
           { id: "lab", label: "Lab test", detail: "A repeat warning needs a certified lab test." }
@@ -860,7 +963,7 @@
     var colour = ALERT_COLOURS[severity];
     var ph = unclear ? null : Math.round(Number(reading.ph) * 10) / 10;
     var chlorine = unclear ? null : Math.round(Number(reading.chlorine) * 10) / 10;
-    var area = String(data.area || "").trim().replace(/\s+/g, " ").slice(0, 48);
+    var area = sanitiseAreaLabel(data.area);
     var rounded = null;
     if (data.location) rounded = roundLocation(Number(data.location.lat), Number(data.location.lng));
     else if (typeof data.lat === "number" && typeof data.lng === "number") {
@@ -872,6 +975,11 @@
       : "area only, no exact home pin";
     var checkedAt = String(data.date || "").trim();
     var retestAt = data.retestAt || (checkedAt ? retestDue(severity, checkedAt) : null);
+    var expiresAt = null;
+    if (checkedAt && isFinite(new Date(checkedAt).getTime())) {
+      expiresAt = new Date(new Date(checkedAt).getTime() +
+        ALERT_EXPIRY_HOURS[severity] * 3600000).toISOString();
+    }
     var guidance = alertGuidance(severity, ph, chlorine);
     var receiptCode = proofThread({
       reading: reading,
@@ -882,18 +990,23 @@
     }).code;
     var lines = [
       "ClearWell Neighbour Alert [" + colour.label + "]",
+      ALERT_CALM,
       "Area: " + areaLabel + " (" + areaNote + ")",
       "Checked: " + alertDateLabel(checkedAt, false),
       "Result: " + (v.statusLabel || "Do not rely on this result"),
       unclear
         ? "pH: not read. Free chlorine: not read."
         : "pH " + ph.toFixed(1) + " | Free chlorine " + chlorine.toFixed(1) + " mg/L",
+      "What this colour means: " + ALERT_THRESHOLDS[severity],
       "Next: " + guidance.nextStep,
+      severity === "poor" ? ALERT_CONFIRM_RED : null,
       "Retest by: " + alertDateLabel(retestAt, true),
+      "Alert expires: " + alertDateLabel(expiresAt, true) +
+        ". After expiry, do not forward this slip. Retest first.",
       "Receipt: " + receiptCode,
       "Limit: " + ALERT_LIMIT,
       "Please pass this to neighbours who use this water point."
-    ];
+    ].filter(Boolean);
     var text = lines.join("\n");
     return {
       name: "Neighbour Alert",
@@ -910,6 +1023,11 @@
       checkedLabel: alertDateLabel(checkedAt, false),
       retestAt: retestAt,
       retestLabel: alertDateLabel(retestAt, true),
+      expiresAt: expiresAt,
+      expiresLabel: alertDateLabel(expiresAt, true),
+      calmNote: ALERT_CALM,
+      thresholdNote: ALERT_THRESHOLDS[severity],
+      confirmNote: severity === "poor" ? ALERT_CONFIRM_RED : "",
       nextStep: guidance.nextStep,
       guidance: guidance.steps,
       receiptCode: receiptCode,
@@ -923,6 +1041,99 @@
     return neighbourAlert(input).text;
   }
 
+
+  /* ---------- Lab handoff sheet ----------
+     A screening result should hand over cleanly to the people who
+     can actually test water. The sheet carries the two screened
+     parameters with uncertainty, the Proof Thread receipt, a
+     rounded area only, the screening limits, and the next step:
+     a certified lab test. It never presents the strip as a lab
+     result and never carries a precise location. */
+  function labHandoff(input) {
+    var data = input || {};
+    var reading = data.reading || data;
+    var v = reading.verdict || data.verdict || {};
+    var severity = ALERT_COLOURS[v.severity] ? v.severity : "unclear";
+    var unclear = severity === "unclear";
+    var area = sanitiseAreaLabel(data.area);
+    var rounded = null;
+    if (data.location) rounded = roundLocation(Number(data.location.lat), Number(data.location.lng));
+    else if (typeof data.lat === "number" && typeof data.lng === "number") {
+      rounded = roundLocation(data.lat, data.lng);
+    }
+    var checkedAt = String(data.date || "").trim();
+    var retestAt = data.retestAt || (checkedAt ? retestDue(severity, checkedAt) : null);
+    var alert = neighbourAlert(data);
+    var uncertainty = reading.uncertainty ||
+      { label: "Uncertainty was not recorded for this check. Treat values as approximate." };
+    var anchorLabel = reading.anchor
+      ? reading.anchor.label + " Lighting: " + reading.anchor.lighting + "."
+      : "Calibration anchor status was not recorded for this check.";
+    var nextStep = unclear
+      ? "Retake a clear strip photo first. If clear photos keep warning, book a certified lab test and give the lab this sheet."
+      : severity === "good"
+        ? "No urgent lab step from this strip alone. Book a certified lab test if warnings repeat, after flooding or repairs, or if taste, colour or smell changes."
+        : "Book a certified lab test for this water point and give the lab this sheet. Ask the lab which microbiological and chemical tests fit this source, and follow their instructions for the sample bottle, timing and storage.";
+    var lines = [
+      "ClearWell lab handoff sheet",
+      "Screening only. This sheet is not a lab result and never proof that water is safe.",
+      "",
+      "Checked: " + alertDateLabel(checkedAt, true),
+      "Area: " + (area || "Area not saved yet") + " (" +
+        (rounded ? "about " + rounded.lat.toFixed(2) + ", " + rounded.lng.toFixed(2) + ", area only, about 1 km" : "area only, no exact home pin") + ")",
+      "Water source: " + String(data.sourceType || data.source || "Not recorded").slice(0, 48),
+      "Strip source: " + String(data.sourceLabel || "Strip photo").slice(0, 80),
+      "",
+      "Screening result: " + (v.statusLabel || "Do not rely on this result") +
+        " [" + alert.colour.label + "]",
+      unclear ? "pH: not read" : "pH: " + Number(reading.ph).toFixed(1) +
+        " (usual strip range 6.5 to 8.5)",
+      unclear ? "Free chlorine: not read" : "Free chlorine: " +
+        Number(reading.chlorine).toFixed(1) + " mg/L (treated water residual window 0.2 to 1.5 mg/L)",
+      "Uncertainty: " + uncertainty.label,
+      "Photo confidence: " + Math.round(clamp(Number(reading.confidence) || 0, 0, 1) * 100) + "%",
+      "Calibration anchor: " + anchorLabel,
+      "What this colour means: " + ALERT_THRESHOLDS[severity],
+      "Reason: " + (v.reason || "Not recorded."),
+      "",
+      "Proof Thread receipt code: " + alert.receiptCode,
+      "Retest by: " + alertDateLabel(retestAt, true),
+      "",
+      "Limits: " + ALERT_LIMIT,
+      "This strip screened pH and free chlorine only. It did not test for bacteria, viruses, lead, nitrate, hardness or other chemicals.",
+      "",
+      "Next step: " + nextStep,
+      severity === "poor" ? ALERT_CONFIRM_RED : null,
+      "Please stay calm. One strip screening is a reason to confirm and test, not a confirmed contamination result."
+    ].filter(function (line) { return line !== null; });
+    var text = lines.join("\n");
+    return {
+      name: "Lab handoff sheet",
+      severity: severity,
+      colour: alert.colour,
+      statusLabel: v.statusLabel || "Do not rely on this result",
+      area: area || "Area not saved yet",
+      areaSaved: !!area,
+      roundedLocation: rounded,
+      checkedAt: checkedAt || null,
+      checkedLabel: alertDateLabel(checkedAt, true),
+      retestAt: retestAt,
+      retestLabel: alertDateLabel(retestAt, true),
+      ph: unclear ? null : Math.round(Number(reading.ph) * 10) / 10,
+      chlorine: unclear ? null : Math.round(Number(reading.chlorine) * 10) / 10,
+      uncertainty: uncertainty,
+      anchorLabel: anchorLabel,
+      receiptCode: alert.receiptCode,
+      nextStep: nextStep,
+      limit: ALERT_LIMIT,
+      fileName: "clearwell-lab-handoff-" + alert.receiptCode.toLowerCase() + ".txt",
+      text: text,
+      charCount: text.length
+    };
+  }
+
+  function labHandoffText(input) { return labHandoff(input).text; }
+
   return {
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
@@ -934,6 +1145,9 @@
     colourForValue: colourForValue,
     matchColour: matchColour,
     calibrate: calibrate,
+    ANCHOR_TARGETS: ANCHOR_TARGETS,
+    anchorCheck: anchorCheck,
+    sanitiseAreaLabel: sanitiseAreaLabel,
     evaluate: evaluate,
     readStrip: readStrip,
     roundLocation: roundLocation,
@@ -961,6 +1175,10 @@
     proofThreadText: proofThreadText,
     ALERT_LIMIT: ALERT_LIMIT,
     neighbourAlert: neighbourAlert,
-    neighbourAlertText: neighbourAlertText
+    neighbourAlertText: neighbourAlertText,
+    ALERT_THRESHOLDS: ALERT_THRESHOLDS,
+    ALERT_EXPIRY_HOURS: ALERT_EXPIRY_HOURS,
+    labHandoff: labHandoff,
+    labHandoffText: labHandoffText
   };
 });

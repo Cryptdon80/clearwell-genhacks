@@ -248,7 +248,11 @@
       eye: '<path d="M2.8 12S6 5.8 12 5.8 21.2 12 21.2 12 18 18.2 12 18.2 2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="3.2"/>',
       wave: '<path d="M3 12c2.4-4.5 4.8-4.5 7.2 0s4.8 4.5 7.2 0 2.6-3.4 3.6-1.8"/><path d="M3 17.5c2.4-4.5 4.8-4.5 7.2 0s4.8 4.5 7.2 0"/>',
       scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/>',
-      thread: '<path d="M5 4.5c5 0 4 5 8 5s3 5 6 5"/><circle cx="5" cy="4.5" r="1.8"/><circle cx="13" cy="9.5" r="1.8"/><circle cx="19" cy="14.5" r="1.8"/><path d="M5 19.5h14"/>'
+      thread: '<path d="M5 4.5c5 0 4 5 8 5s3 5 6 5"/><circle cx="5" cy="4.5" r="1.8"/><circle cx="13" cy="9.5" r="1.8"/><circle cx="19" cy="14.5" r="1.8"/><path d="M5 19.5h14"/>',
+      download: '<path d="M12 3.5v11M7.8 10.8 12 15l4.2-4.2"/><path d="M4.5 17.5v1.7A1.8 1.8 0 0 0 6.3 21h11.4a1.8 1.8 0 0 0 1.8-1.8v-1.7"/>',
+      printer: '<path d="M7 8V3.8h10V8"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 13.5h10V21H7z"/><circle cx="17.2" cy="11" r=".8" fill="currentColor"/>',
+      shield: '<path d="M12 3.5 5 6v5.5c0 4.6 3 7.6 7 9 4-1.4 7-4.4 7-9V6l-7-2.5Z"/><path d="m9 11.8 2.1 2.1 4-4.2"/>',
+      target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'
     };
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
   }
@@ -865,6 +869,33 @@
     requestAnimationFrame(step);
   }
 
+  function updateAnchorPanel() {
+    var statusEl = $("#anchor-status");
+    var uncEl = $("#anchor-uncertainty");
+    var obsEl = $("#anchor-observed");
+    var panel = $("#anchor-panel");
+    if (!statusEl || !state.hasImage) return;
+    var white = sampleRegion(core.REGIONS.white);
+    var black = sampleRegion(core.REGIONS.black);
+    var ph = sampleRegion(core.REGIONS.ph);
+    var cl = sampleRegion(core.REGIONS.chlorine);
+    var variance = (ph.std + cl.std) / 2 +
+      (state.selectedSample ? state.selectedSample.varianceBoost : 0);
+    var anchor = core.anchorCheck(white.rgb, black.rgb, variance);
+    if (panel) panel.setAttribute("data-anchor-status", anchor.status);
+    statusEl.textContent = anchor.label + " Lighting: " + anchor.lighting + "." +
+      (anchor.reasons.length ? " " + anchor.reasons.join("; ") + "." : "") +
+      (anchor.status === "fail" ? " " + anchor.retake : "");
+    if (uncEl) uncEl.textContent = "Uncertainty: " + anchor.uncertainty.label;
+    if (obsEl) {
+      obsEl.innerHTML = '<i class="anchor-swatch" style="background:' + rgbCss(white.rgb) +
+        '"></i>Seen white ' + anchor.whiteMean +
+        ' <i class="anchor-swatch" style="background:' + rgbCss(black.rgb) +
+        '"></i>Seen black ' + anchor.blackMean;
+    }
+    return anchor;
+  }
+
   var readBtn = $("#read-btn");
   function enableRead(sourceLabel) {
     state.hasImage = true;
@@ -873,6 +904,7 @@
     readBtn.disabled = false;
     setProgress(-1);
     showScanReel();
+    updateAnchorPanel();
   }
 
   /* Sample cards */
@@ -996,7 +1028,8 @@
       sourceLabel: r.sourceLabel,
       area: r.area,
       date: r.date,
-      countdown: core.countdownLabel(core.retestDue(r.reading.verdict.severity, r.date))
+      countdown: core.countdownLabel(core.retestDue(r.reading.verdict.severity, r.date)),
+      sourceType: r.sourceType
     };
   }
 
@@ -1059,6 +1092,15 @@
       '<span class="alert-lights">' + lights + "</span>" +
       '<strong>' + esc(alert.colour.label) + "</strong>" +
       "<span>" + esc(alert.statusLabel) + "</span></div></div>" +
+      '<div class="alert-guardrails">' +
+      '<p>' + icon("shield") + "<span><strong>Calm first.</strong> " + esc(alert.calmNote) + "</span></p>" +
+      '<p>' + icon("target") + "<span><strong>Threshold.</strong> " + esc(alert.thresholdNote) + "</span></p>" +
+      (alert.confirmNote
+        ? '<p>' + icon("check") + "<span><strong>Confirm RED.</strong> " + esc(alert.confirmNote) + "</span></p>"
+        : "") +
+      '<p>' + icon("clock") + "<span><strong>Expiry.</strong> This alert expires " +
+      esc(alert.expiresLabel) + ". After expiry, do not forward it. Retest first.</span></p>" +
+      "</div>" +
       '<ul class="alert-guidance" aria-label="Safe general next steps">' + guidance + "</ul>" +
       '<div class="alert-message"><div class="alert-message-head"><span>' +
       icon("message") + "SMS / WhatsApp ready</span><span>" + alert.charCount +
@@ -1077,6 +1119,74 @@
       "</span></div>" +
       '<p class="alert-limit">' + esc(alert.limit) + "</p>" +
       "</div></section>";
+  }
+
+  /* Lab handoff sheet: download, copy or print the screening
+     evidence for a certified lab. Rounded area only, receipt code
+     included, limits inside the sheet itself. */
+  function labHandoffHtml(r) {
+    var sheet = core.labHandoff(proofInput(r));
+    return '<section class="lab-handoff" id="lab-handoff" aria-labelledby="lab-handoff-title">' +
+      '<div class="lab-paper">' +
+      '<div class="lab-head"><div><p class="result-kicker">' + icon("flask") +
+      'Lab handoff sheet</p>' +
+      '<h2 id="lab-handoff-title">Hand this to a certified lab.</h2>' +
+      "<p>Download, copy or print this sheet. It carries the result, both screened " +
+      "parameters with uncertainty, the Proof Thread receipt code, date and rounded " +
+      "area, the screening limits, and the lab test next step. No precise location.</p></div>" +
+      '<div class="lab-receipt"><small>Receipt code</small><strong>' +
+      esc(sheet.receiptCode) + "</strong><span>" + esc(sheet.checkedLabel) + "</span></div></div>" +
+      '<pre class="lab-text" id="lab-handoff-text" tabindex="0">' + esc(sheet.text) + "</pre>" +
+      '<div class="lab-actions">' +
+      '<button class="btn btn-primary" id="download-lab" type="button">' + icon("download") + "Download lab sheet</button>" +
+      '<button class="btn btn-ghost" id="copy-lab" type="button">' + icon("copy") + "Copy lab sheet</button>" +
+      '<button class="btn btn-ghost" id="print-lab" type="button">' + icon("printer") + "Print lab sheet</button>" +
+      '<span class="copy-note" id="lab-note" aria-live="polite"></span>' +
+      "</div></div></section>";
+  }
+
+  function copyText(text, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else fallbackCopy(text, done);
+  }
+
+  function downloadText(fileName, text) {
+    var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+  }
+
+  function printLabSheet() {
+    document.body.classList.add("printing-lab");
+    window.print();
+    setTimeout(function () { document.body.classList.remove("printing-lab"); }, 400);
+  }
+
+  function wireLabHandoff(r) {
+    var sheet = core.labHandoff(proofInput(r));
+    var dl = $("#download-lab");
+    if (dl) dl.addEventListener("click", function () {
+      downloadText(sheet.fileName, sheet.text);
+      var note = $("#lab-note");
+      if (note) note.textContent = "Lab sheet downloaded as a text file.";
+    });
+    var cp = $("#copy-lab");
+    if (cp) cp.addEventListener("click", function () {
+      copyText(sheet.text, function () {
+        cp.innerHTML = icon("check") + "Lab sheet copied";
+        var note = $("#lab-note");
+        if (note) note.textContent = "Paste it into a message to the lab or caretaker.";
+      });
+    });
+    var pr = $("#print-lab");
+    if (pr) pr.addEventListener("click", printLabSheet);
   }
 
   function renderResult() {
@@ -1123,7 +1233,7 @@
       '<div class="reading-grid">' +
         '<article class="reading-card"><h2>pH pad</h2>' +
           '<p class="reading-value">' + (unclear ? "?" : reading.ph.toFixed(1)) + "</p>" +
-          '<p class="reading-note">' + (unclear ? "Not read. The photo was not clear enough." : phNote(reading.ph)) + "</p>" +
+          '<p class="reading-note">' + (unclear ? "Not read. The photo was not clear enough." : phNote(reading.ph) + " " + esc(reading.uncertainty ? reading.uncertainty.label : "")) + "</p>" +
           '<div class="swatch-row"><span class="swatch" style="background:' + rgbCss(reading.padColours.ph) + '"></span>' +
           '<span class="scale-track" style="background:' + scaleGradient(core.PH_SCALE) + '">' +
           '<span class="scale-marker" style="left:' + scalePosition(core.PH_SCALE, reading.ph) + '%"></span></span></div>' +
@@ -1140,8 +1250,10 @@
           '<p class="reading-value">' + confPct + "<small>%</small></p>" +
           '<p class="reading-note">' +
             (unclear
-              ? "Below the 55% floor, so ClearWell refuses to judge this photo."
-              : "Calibration card quality " + Math.round(reading.calibrationQuality * 100) +
+              ? "Below the 55% floor, so ClearWell refuses to judge this photo. " +
+                (reading.anchor ? esc(reading.anchor.label) + " Lighting: " + esc(reading.anchor.lighting) + "." : "")
+              : (reading.anchor ? esc(reading.anchor.label) + " Lighting: " + esc(reading.anchor.lighting) + ". " : "") +
+                "Calibration card quality " + Math.round(reading.calibrationQuality * 100) +
                 "%. Colour was corrected for the light before the pads were matched.") +
           "</p>" +
           '<div class="meter"><div class="meter-fill' + (unclear ? " low" : "") +
@@ -1160,6 +1272,8 @@
 
       neighbourAlertHtml(r) +
 
+      labHandoffHtml(r) +
+
       saveBlock +
 
       '<div class="result-actions">' +
@@ -1173,6 +1287,7 @@
 
     wireXray(reading);
     wireReel(reading, r.sourceLabel);
+    wireLabHandoff(r);
 
     var voiceBtn = $("#voice-result");
     if (voiceBtn) voiceBtn.addEventListener("click", function () {
@@ -1276,7 +1391,7 @@
         if (sourceInput) sourceInput.value = check.source;
         $("#saved-note").innerHTML =
           "Stamped into the Well Passport for " + esc(area) +
-          ". Proof Thread and Neighbour Alert updated with the area label. " +
+          ". Proof Thread, Neighbour Alert and lab handoff updated with the area label. " +
           '<a href="#map">See the passport and map</a>.';
       });
     }
@@ -1404,7 +1519,9 @@
       "",
       core.proofThreadText(proofInput(r)),
       "",
-      core.neighbourAlertText(proofInput(r))
+      core.neighbourAlertText(proofInput(r)),
+      "",
+      core.labHandoffText(proofInput(r))
     ];
     return lines.join("\n");
   }
@@ -1437,6 +1554,9 @@
           "<tr><th>Neighbour Alert</th><td><strong>" +
             esc(core.neighbourAlert(proofInput(r)).colour.label) +
             "</strong>. Copy ready SMS or WhatsApp slip, included in the copied report.</td></tr>" +
+          "<tr><th>Lab handoff</th><td><strong>" +
+            esc(core.labHandoff(proofInput(r)).receiptCode) +
+            "</strong>. Downloadable sheet with parameters, uncertainty, limits and lab next step.</td></tr>" +
           "<tr><th>Why</th><td>" + esc(v.reason) + "</td></tr>" +
           "<tr><th>Next action</th><td>" + esc(v.action) + "</td></tr>" +
           "<tr><th>Retest</th><td>" + esc(v.retest) + " Status: <strong id=\"retest-status\">" +
@@ -1449,6 +1569,8 @@
         '<button class="btn btn-primary" id="copy-report" type="button">Copy report text</button>' +
         '<button class="btn btn-ghost" id="copy-alert-report" type="button">' + icon("message") + "Copy Neighbour Alert</button>" +
         '<button class="btn btn-ghost" id="copy-warning" type="button">' + icon("share") + "Copy warning card</button>" +
+        '<button class="btn btn-ghost" id="download-lab-report" type="button">' + icon("download") + "Download lab sheet</button>" +
+        '<button class="btn btn-ghost" id="copy-lab-report" type="button">' + icon("flask") + "Copy lab sheet</button>" +
         '<button class="btn btn-ghost" id="print-report" type="button">Print or save PDF</button>' +
         '<button class="btn btn-ghost" id="toggle-retest" type="button">' +
           (state.retested ? "Mark not retested" : "Mark as retested") + "</button>" +
@@ -1479,6 +1601,16 @@
           $("#copy-note").textContent = "Warning card copied.";
         }, function () { fallbackCopy(text, function () {}); });
       } else fallbackCopy(text, function () {});
+    });
+    $("#download-lab-report").addEventListener("click", function () {
+      var sheet = core.labHandoff(proofInput(r));
+      downloadText(sheet.fileName, sheet.text);
+      $("#copy-note").textContent = "Lab sheet downloaded as a text file.";
+    });
+    $("#copy-lab-report").addEventListener("click", function () {
+      copyText(core.labHandoffText(proofInput(r)), function () {
+        $("#copy-note").textContent = "Lab sheet copied.";
+      });
     });
     $("#print-report").addEventListener("click", function () { window.print(); });
     $("#toggle-retest").addEventListener("click", function () {

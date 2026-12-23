@@ -245,7 +245,7 @@
     <div class="screen-head">
       <p class="eyebrow">Step 1 of 2</p>
       <h1 id="scan-title">Line up the strip</h1>
-      <p class="lede">Pick a sample strip to see the full flow, or upload your own photo taken inside this frame. The white and black squares are the calibration card. They correct for the light before any pad is read.</p>
+      <p class="lede">Pick a sample strip to see the full flow, or upload your own photo taken inside this frame. The white and black squares are calibration anchors with known reference colours. They check the light and correct colour before any pad is read.</p>
     </div>
 
     <div class="scan-layout">
@@ -260,6 +260,22 @@
           <li data-step="pads">Reading pads</li>
           <li data-step="confidence">Confidence check</li>
         </ol>
+        <section class="anchor-panel" id="anchor-panel" aria-labelledby="anchor-title">
+          <div class="anchor-head">
+            <span class="anchor-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>
+            <div>
+              <h2 id="anchor-title">Calibration anchor check</h2>
+              <p>Step 1: line the white and black reference anchors up in their boxes. Step 2: use bright, even light with no shadow or glare on the card. Step 3: if an anchor fails, ClearWell refuses a verdict and asks for a retake.</p>
+            </div>
+          </div>
+          <div class="anchor-swatches" aria-label="Reference anchor colours">
+            <span><i class="anchor-swatch anchor-white"></i>White anchor target</span>
+            <span><i class="anchor-swatch anchor-black"></i>Black anchor target</span>
+            <span id="anchor-observed">Waiting for a sample or photo</span>
+          </div>
+          <p class="anchor-status" id="anchor-status" aria-live="polite">Choose a sample strip or upload a photo. The anchor and lighting check runs before pads are trusted.</p>
+          <p class="anchor-uncertainty" id="anchor-uncertainty">Uncertainty is shown with every result. A weak anchor widens it. A failed anchor means no number is offered.</p>
+        </section>
         <div class="scan-reel" id="scan-reel" hidden>
           <span class="scan-reel-strip" aria-hidden="true">
             <span class="scan-reel-pad" id="scan-reel-ph"></span>
