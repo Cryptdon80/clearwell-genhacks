@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-sleek="droplet" data-mechanism="spectral">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,13 +8,30 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <meta name="color-scheme" content="light">
 
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="motion.css">
-
-
-
-
-<link rel="stylesheet" href="audit-fix.css"></head>
+<link rel="stylesheet" href="styles.css?v=white-original-2">
+<link rel="stylesheet" href="audit-fix.css?v=white-original-2"><style id="white-original-restore">
+html,body{background:#fbfdfc!important;color:#17332d!important;overflow-x:clip!important}
+header.topbar{display:flex!important;align-items:center!important;justify-content:space-between!important;opacity:1!important;visibility:visible!important;left:10px!important;right:10px!important;width:auto!important;max-width:1120px!important;margin:0 auto!important;transform:none!important;box-sizing:border-box!important;background:rgba(255,255,255,.96)!important;color:#07332b!important;border:1px solid #cdeadd!important}
+header.topbar .brand{display:inline-flex!important;align-items:center!important;gap:9px!important;opacity:1!important;visibility:visible!important;color:#07332b!important;font-weight:800!important;text-decoration:none!important}
+header.topbar .brand-mark{display:block!important;width:36px!important;height:36px!important;flex:0 0 36px!important;opacity:1!important}
+header.topbar .brand-mark svg{display:block!important;width:100%!important;height:100%!important}
+header.topbar .google-auth-bar{display:none!important}
+@media(max-width:900px){header.topbar .topnav{display:none!important}header.topbar .menu-btn{display:inline-flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;width:44px!important;height:44px!important;flex:0 0 44px!important;margin-left:auto!important;padding:0!important;opacity:1!important;visibility:visible!important;background:#eefaf5!important;border:1px solid #9fd8c3!important;border-radius:12px!important;cursor:pointer}
+header.topbar .menu-btn-line{display:block!important;width:20px!important;height:2px!important;background:#07332b!important;border-radius:2px!important;opacity:1!important}}
+.hero,.hero-copy,.hero-pill,.hero h1,.hero .lede,.hero-actions,.hero-secondary,.google-auth-hero{opacity:1!important;visibility:visible!important;transform:none!important}
+.hero{background:#eefaf5!important;color:#07332b!important}
+.hero h1{color:#07332b!important}
+.hero-pill{color:#07332b!important;background:rgba(255,255,255,.85)!important}
+.hero-pill>span:last-child{opacity:1!important;visibility:visible!important;color:#33524b!important}
+.hero-highlight{display:block!important;min-height:1.25em!important;color:#07332b!important}
+.typing-text{color:#07332b!important;opacity:1!important;visibility:visible!important}
+.hero-actions .btn-hero{display:inline-flex!important;opacity:1!important;visibility:visible!important}
+.motion-reveal,.sleek-reveal,[data-reveal]{opacity:1!important;transform:none!important}
+.mobile-menu{background:#fff!important;color:#07332b!important}
+.mobile-menu a{color:#07332b!important}
+.mobile-menu .mobile-menu-cta{color:#fff!important}
+</style>
+</head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 
@@ -635,17 +652,16 @@
 </footer>
 
 
-<script src="core.js"></script>
+<script src="core.js?v=white-original-2"></script>
 <script src="firebase-config.js"></script>
-<script src="auth.js"></script>
-<script src="app.js"></script>
+<script src="auth.js?v=white-original-2"></script>
+<script src="app.js?v=white-original-2"></script>
 <script>
 (function(){function v(id){return document.getElementById(id).value;}var core=window.ClearWellCore;
 var a=document.getElementById("cycle-clear-schedule");if(a)a.addEventListener("click",function(){var r=core.retestSchedule({status:v("cycle-clear-status"),repeatedWarnings:v("cycle-clear-repeats")});document.getElementById("cycle-clear-schedule-out").textContent="Retest due: "+r.dueISO+" ("+r.urgency+" urgency)\n"+r.reason+(r.escalateToLab?"\nEscalate to a certified lab.":"")+"\n"+r.limit;});
 var b=document.getElementById("cycle-clear-cost");if(b)b.addEventListener("click",function(){var r=core.stripCostPlanner({households:v("cycle-clear-homes"),checksPerMonth:v("cycle-clear-checks"),stripCostNaira:v("cycle-clear-strip"),labCostNaira:v("cycle-clear-lab")});document.getElementById("cycle-clear-cost-out").textContent=r.ok?("Strips a month: "+r.stripsPerMonth+"\nPooled cost: "+r.monthlyCostNaira+" naira\nPer home: "+r.perHouseholdMonthlyNaira+" naira a month\n"+(r.labNote||"")+"\n"+r.limit):r.note;});
 var c=document.getElementById("cycle-clear-band");if(c)c.addEventListener("click",function(){var r=core.uncertaintyBand({ph:v("cycle-clear-ph"),chlorine:v("cycle-clear-cl"),confidence:v("cycle-clear-conf")});document.getElementById("cycle-clear-band-out").textContent=r.ok?("pH band: "+r.phBand[0]+" to "+r.phBand[1]+"\nFree chlorine band: "+r.chlorineBandMgL[0]+" to "+r.chlorineBandMgL[1]+" mg/L\n"+r.label+"\n"+r.limit):r.note;});})();
 </script>
-<script src="motion.js" defer></script>
-<script src="sleek-3d.js" defer></script><script src="nav-variety.js" data-mech="sui" data-cta="Check water" defer></script>
-<script src="audit-fix.js" defer></script></body>
+
+<script src="audit-fix.js?v=white-original-2" defer></script></body>
 </html>
