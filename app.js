@@ -3,6 +3,36 @@
   var core = window.ClearWellCore;
   var $ = function (sel) { return document.querySelector(sel); };
 
+  /* ---------- Theme: system first, then saved choice ---------- */
+  var THEME_KEY = "clearwell-theme";
+  function applyTheme(theme, save) {
+    document.documentElement.setAttribute("data-theme", theme);
+    var btn = $("#theme-toggle");
+    if (btn) {
+      var dark = theme === "dark";
+      btn.setAttribute("aria-pressed", dark ? "true" : "false");
+      btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+      btn.querySelector(".theme-toggle-icon").innerHTML = dark ? "&#9728;" : "&#9790;";
+      btn.querySelector(".theme-toggle-label").textContent = dark ? "Light" : "Dark";
+    }
+    if (save) { try { localStorage.setItem(THEME_KEY, theme); } catch (e) {} }
+  }
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light", false);
+  var themeBtn = $("#theme-toggle");
+  if (themeBtn) themeBtn.addEventListener("click", function () {
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark", true);
+  });
+  if (window.matchMedia) {
+    var scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    var onScheme = function (e) {
+      var saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (err) {}
+      if (saved !== "dark" && saved !== "light") applyTheme(e.matches ? "dark" : "light", false);
+    };
+    if (scheme.addEventListener) scheme.addEventListener("change", onScheme);
+  }
+
+
   /* ---------- Sample strips ----------
      Known pad values drawn onto the canvas, then read back through the
      same sampling pipeline as an uploaded photo. Nothing is faked at
