@@ -41,3 +41,7 @@
 
 ## Super build, 2026-12-23
 Glare median fusion, duplicate strip consensus, strip expiry guard, trend versus uncertainty, real strip photo, menu words with small arrows. Screening only.
+
+## Super feature cycle, 23 Dec 2026
+
+Retest schedule, community strip cost planner and uncertainty band added. Screening only, user entered prices. See RESEARCH-CYCLE-2026-12-23.md for rubric, competitors, honest limits and writeup notes.

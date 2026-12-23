@@ -10,7 +10,9 @@
 
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="motion.css">
-<link rel="stylesheet" href="sleek-3d.css"><style>:root{--sleek-accent:#22c55e}</style></head>
+<link rel="stylesheet" href="sleek-3d.css"><style>:root{--sleek-accent:#22c55e}</style><link rel="stylesheet" href="fintech.css">
+<link rel="stylesheet" href="nav-variety.css">
+</head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 
@@ -23,6 +25,7 @@
     <a href="#home" data-nav="home"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 10.8 12 3.8l8.5 7"/><path d="M5.8 9.2V20a1 1 0 0 0 1 1h3.4v-5.6h3.6V21h3.4a1 1 0 0 0 1-1V9.2"/></svg></span>Home</a>
     <a href="#scan" data-nav="scan"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.2s6.2 6.7 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.3 6.2-11 6.2-11Z"/><path d="m9.2 14.2 2 2 3.8-4"/></svg></span>Check water</a>
     <a href="#map" data-nav="map"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.8-5.4-6.8-11A6.8 6.8 0 0 1 12 3.2 6.8 6.8 0 0 1 18.8 10c0 5.6-6.8 11-6.8 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></span>Community map</a>
+    <a href="#cycle-tools"><span>Retest and cost</span><span class="menu-arrow" aria-hidden="true">&#8594;</span></a>
     <a href="#report" data-nav="report"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3.8h6.2L17.8 8v12.2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><path d="M13 3.8V8h4.8"/><path d="M9 12h6M9 15.8h6"/></svg></span>Report</a>
     <a href="#spec" data-nav="spec"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3.5h6M10 3.5v5.2L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.7V3.5"/><path d="M7.5 14h9"/></svg></span>Spec</a>
   </nav>
@@ -300,6 +303,51 @@
       </div>
     </section>
 
+
+    <section class="super-checks" id="cycle-tools" aria-labelledby="cycle-title">
+      <div class="super-head">
+        <div>
+          <p class="eyebrow">Super feature cycle</p>
+          <h2 id="cycle-title">A result is only useful if the next check happens.</h2>
+          <p>Pool strip apps stop at one reading for one owner. ClearWell plans the retest, prices community screening with your own local costs, and shows every reading as an honest band. Screening pH and free chlorine only, never proof that water is safe.</p>
+        </div>
+      </div>
+      <div class="cycle-grid">
+        <article class="cycle-card sleek-tilt">
+          <span class="cycle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15.5l2.5 2.5 4.5-5"/></svg></span>
+          <h3>Retest schedule</h3>
+          <p>Poor results retest in days, repeated warnings go to a lab, calm results retest monthly. The date is computed, not guessed.</p>
+          <label>Status
+            <select id="cycle-clear-status"><option value="poor" selected>Poor</option><option value="caution">Caution</option><option value="good">Within strip range</option><option value="unclear">Unclear photo</option></select>
+          </label>
+          <label>Repeated warnings so far<input id="cycle-clear-repeats" type="number" value="2" min="0" max="20"></label>
+          <button class="cycle-btn" type="button" id="cycle-clear-schedule">Plan my retest</button>
+          <pre class="cycle-out" id="cycle-clear-schedule-out" aria-live="polite">Sample status only. Your saved checks drive the real countdown.</pre>
+        </article>
+        <article class="cycle-card sleek-tilt">
+          <span class="cycle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="3.2"/><circle cx="16.5" cy="9" r="3.2"/><path d="M3 20c.7-3.4 9.3-3.4 10 0M13.5 17.2c2.8-.7 6.6.4 7.5 2.8"/></svg></span>
+          <h3>Community strip cost</h3>
+          <p>Your prices, your street. See the pooled monthly cost and where lab money should go first.</p>
+          <label>Households sharing<input id="cycle-clear-homes" type="number" value="20" min="1"></label>
+          <label>Checks per home each month<input id="cycle-clear-checks" type="number" value="2" min="1"></label>
+          <label>Strip cost each, naira<input id="cycle-clear-strip" type="number" value="300" min="0"></label>
+          <label>Lab test cost, naira, optional<input id="cycle-clear-lab" type="number" value="15000" min="0"></label>
+          <button class="cycle-btn" type="button" id="cycle-clear-cost">Price the street</button>
+          <pre class="cycle-out" id="cycle-clear-cost-out" aria-live="polite">Sample prices. Edit them to your market before quoting anyone.</pre>
+        </article>
+        <article class="cycle-card sleek-tilt">
+          <span class="cycle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 17c3-6 5-9 8-9s5 3 8 9"/><path d="M4 20h16M12 8v4"/></svg></span>
+          <h3>Uncertainty band</h3>
+          <p>One number hides doubt. A band shows it, and lower photo confidence widens the band.</p>
+          <label>pH reading<input id="cycle-clear-ph" type="number" value="6.4" step="0.1"></label>
+          <label>Free chlorine, mg/L<input id="cycle-clear-cl" type="number" value="0.3" step="0.1"></label>
+          <label>Photo confidence, percent<input id="cycle-clear-conf" type="number" value="62" min="0" max="100"></label>
+          <button class="cycle-btn" type="button" id="cycle-clear-band">Show the band</button>
+          <pre class="cycle-out" id="cycle-clear-band-out" aria-live="polite">Sample reading. Screening only, never proof that water is safe.</pre>
+        </article>
+      </div>
+    </section>
+
     <section class="proof-functionality" id="proof-of-functionality" aria-labelledby="proof-functionality-heading">
       <p class="eyebrow">Portfolio review</p>
       <h2 id="proof-functionality-heading">Proof of Functionality</h2>
@@ -310,6 +358,7 @@
           <ul>
             <li>On device strip reading for two pads only, pH and free chlorine: calibration anchors correct for light, card and input quality gates run before pads are trusted, and a bad photo is refused with fix steps instead of a guessed number.</li>
             <li>One plain language screening action per result, with the limit carried in the result, the Neighbour Alert slip, the lab handoff sheet and the structured lab JSON.</li>
+            <li>Retest schedule, community strip cost planner and uncertainty band run in core.js with tests. Prices are entered by the user, never invented.</li>
             <li>Saved checks, Well Passport timeline, neighbour confirmation, retest countdown and hotspot rules run on this device and are covered by the test suite.</li>
           </ul>
         </article>
@@ -588,6 +637,13 @@
 <script src="firebase-config.js"></script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
+<script>
+(function(){function v(id){return document.getElementById(id).value;}var core=window.ClearWellCore;
+var a=document.getElementById("cycle-clear-schedule");if(a)a.addEventListener("click",function(){var r=core.retestSchedule({status:v("cycle-clear-status"),repeatedWarnings:v("cycle-clear-repeats")});document.getElementById("cycle-clear-schedule-out").textContent="Retest due: "+r.dueISO+" ("+r.urgency+" urgency)\n"+r.reason+(r.escalateToLab?"\nEscalate to a certified lab.":"")+"\n"+r.limit;});
+var b=document.getElementById("cycle-clear-cost");if(b)b.addEventListener("click",function(){var r=core.stripCostPlanner({households:v("cycle-clear-homes"),checksPerMonth:v("cycle-clear-checks"),stripCostNaira:v("cycle-clear-strip"),labCostNaira:v("cycle-clear-lab")});document.getElementById("cycle-clear-cost-out").textContent=r.ok?("Strips a month: "+r.stripsPerMonth+"\nPooled cost: "+r.monthlyCostNaira+" naira\nPer home: "+r.perHouseholdMonthlyNaira+" naira a month\n"+(r.labNote||"")+"\n"+r.limit):r.note;});
+var c=document.getElementById("cycle-clear-band");if(c)c.addEventListener("click",function(){var r=core.uncertaintyBand({ph:v("cycle-clear-ph"),chlorine:v("cycle-clear-cl"),confidence:v("cycle-clear-conf")});document.getElementById("cycle-clear-band-out").textContent=r.ok?("pH band: "+r.phBand[0]+" to "+r.phBand[1]+"\nFree chlorine band: "+r.chlorineBandMgL[0]+" to "+r.chlorineBandMgL[1]+" mg/L\n"+r.label+"\n"+r.limit):r.note;});})();
+</script>
 <script src="motion.js" defer></script>
-<script src="sleek-3d.js" defer></script></body>
+<script src="sleek-3d.js" defer></script><script src="nav-variety.js" data-mech="plaid" data-cta="Check water" defer></script>
+</body>
 </html>

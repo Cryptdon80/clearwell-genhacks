@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "start": "python3 -m http.server 8765",
-    "test": "node --test tests/core.test.js tests/smoke.test.js tests/review2.test.js tests/review3.test.js tests/review4.test.js tests/review5.test.js tests/super.test.js tests/proof.test.js"
+    "test": "node --test tests/core.test.js tests/smoke.test.js tests/review2.test.js tests/review3.test.js tests/review4.test.js tests/review5.test.js tests/super.test.js tests/proof.test.js tests/cycle.test.js"
   },
   "version": "1.0.0"
 }

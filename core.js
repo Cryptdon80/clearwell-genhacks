@@ -3297,7 +3297,70 @@
     };
   }
 
+
+  function retestSchedule(input) {
+    input = input || {};
+    var status = String(input.status || "").toLowerCase();
+    var repeats = Math.max(0, Math.floor(Number(input.repeatedWarnings) || 0));
+    var last = input.lastCheckISO ? new Date(input.lastCheckISO) : new Date();
+    if (isNaN(last)) last = new Date();
+    var days, urgency, reason;
+    if (status === "poor" || status === "red" || status === "do-not-rely") {
+      days = repeats >= 2 ? 1 : 2; urgency = "high";
+      reason = repeats >= 2 ? "Repeated warnings. Retest tomorrow and send a sample to a certified lab. Do not wait for the strip to agree with itself."
+        : "Poor screening result. Treat or switch source as advised, then retest in 2 days.";
+    } else if (status === "caution" || status === "amber") {
+      days = 7; urgency = "medium"; reason = "Caution result. Retest within a week, sooner after rain, repairs or a change in taste or smell.";
+    } else if (status === "unclear") {
+      days = 0; urgency = "high"; reason = "Unclear reading. Retake today with a fresh strip in even light. An unclear photo is not a result.";
+    } else {
+      days = 30; urgency = "low"; reason = "Within strip range on this screening. Retest monthly, and sooner after rain, repairs or a change in taste or smell.";
+    }
+    var due = new Date(last.getTime() + days * 86400000);
+    return { ok: true, status: status || "unknown", urgency: urgency, retestInDays: days,
+      dueISO: due.toISOString().slice(0, 10), reason: reason,
+      escalateToLab: repeats >= 2 && (status === "poor" || status === "red"),
+      limit: "Screening pH and free chlorine only, never proof that water is safe." };
+  }
+  function stripCostPlanner(input) {
+    input = input || {};
+    var households = Math.floor(Number(input.households));
+    var checks = Number(input.checksPerMonth);
+    var stripCost = Number(input.stripCostNaira);
+    var labCost = Number(input.labCostNaira);
+    if (!isFinite(households) || households < 1 || !isFinite(checks) || checks <= 0 || !isFinite(stripCost) || stripCost < 0) {
+      return { ok: false, note: "Enter households, checks per month and your local strip cost. ClearWell invents no prices." };
+    }
+    var monthlyStrips = households * checks;
+    var monthlyCost = Math.round(monthlyStrips * stripCost);
+    var out = { ok: true, households: households, checksPerMonth: checks, stripsPerMonth: monthlyStrips,
+      monthlyCostNaira: monthlyCost, perHouseholdMonthlyNaira: Math.round(monthlyCost / households),
+      pooledShareNote: "One shared bottle across " + households + " households keeps the per home share at the figure above, if strips stay dry and in date.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe. A strip never replaces a lab test after repeated warnings." };
+    if (isFinite(labCost) && labCost > 0) {
+      out.labTestsCoveredByOneMonthOfStrips = Math.floor(monthlyCost / labCost);
+      out.labNote = "At your entered lab price, one month of community screening costs about the same as " + out.labTestsCoveredByOneMonthOfStrips + " lab test" + (out.labTestsCoveredByOneMonthOfStrips === 1 ? "" : "s") + ". Screening finds where to spend the lab money first.";
+    }
+    return out;
+  }
+  function uncertaintyBand(input) {
+    input = input || {};
+    var ph = Number(input.ph), cl = Number(input.chlorine), conf = Number(input.confidence);
+    if (!isFinite(ph) || !isFinite(cl)) return { ok: false, note: "No reading yet, so no band. Take a clear strip photo first.", limit: "Screening only, never proof that water is safe." };
+    var c = isFinite(conf) ? Math.max(0, Math.min(100, conf)) : 70;
+    var phHalf = c >= 85 ? 0.2 : c >= 65 ? 0.4 : 0.7;
+    var clHalf = c >= 85 ? 0.2 : c >= 65 ? 0.4 : 0.8;
+    return { ok: true, confidence: c,
+      phBand: [Math.round((ph - phHalf) * 10) / 10, Math.round((ph + phHalf) * 10) / 10],
+      chlorineBandMgL: [Math.max(0, Math.round((cl - clHalf) * 10) / 10), Math.round((cl + clHalf) * 10) / 10],
+      label: "Read it as a band, not a point. Lower confidence widens the band instead of hiding behind one number.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe." };
+  }
+
   return {
+    retestSchedule: retestSchedule,
+    stripCostPlanner: stripCostPlanner,
+    uncertaintyBand: uncertaintyBand,
     multiFrameMedian: multiFrameMedian,
     duplicateConsensus: duplicateConsensus,
     stripExpiryGuard: stripExpiryGuard,
