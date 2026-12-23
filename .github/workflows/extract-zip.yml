@@ -2,7 +2,7 @@ name: Extract uploaded zip
 on:
   push:
     paths:
-      - 'clearwell-neighbour-alert.zip'
+      - 'clearwell-google-optional.zip'
 permissions:
   contents: write
 jobs:
@@ -14,7 +14,7 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/extract && mkdir -p /tmp/extract
-          unzip -q -o clearwell-neighbour-alert.zip -d /tmp/extract
+          unzip -q -o clearwell-google-optional.zip -d /tmp/extract
           SRC=/tmp/extract
           if [ ! -f "$SRC/index.html" ] && [ ! -f "$SRC/package.json" ]; then
             COUNT=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type d | wc -l)
@@ -25,13 +25,13 @@ jobs:
           fi
           echo "Extracting from: $SRC"
           find "$SRC" -maxdepth 2 | head -100
-          rsync -a --exclude '.git/' --exclude 'clearwell-neighbour-alert.zip' "$SRC"/ ./
-          rm -f clearwell-neighbour-alert.zip
+          rsync -a --exclude '.git/' --exclude 'clearwell-google-optional.zip' "$SRC"/ ./
+          rm -f clearwell-google-optional.zip
       - name: Commit extracted files
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           if git diff --cached --quiet; then echo 'No changes'; exit 0; fi
-          git commit -m 'Extract clearwell-neighbour-alert.zip'
+          git commit -m 'Extract clearwell-google-optional.zip'
           git push
