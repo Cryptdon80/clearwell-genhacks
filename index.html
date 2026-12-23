@@ -35,11 +35,11 @@
 
 <div class="mobile-menu" id="mobile-menu" hidden>
   <nav class="mobile-menu-nav" aria-label="Menu">
-    <a href="#home" data-nav="home">Home</a>
-    <a href="#scan" data-nav="scan">Check water</a>
-    <a href="#map" data-nav="map">Community map</a>
-    <a href="#report" data-nav="report">Report</a>
-    <a href="#spec" data-nav="spec">Synthetic spec, ground truth matrix and physical protocol</a>
+    <a href="#home" data-nav="home"><span>Home</span><span class="menu-arrow" aria-hidden="true">&#8594;</span></a>
+    <a href="#scan" data-nav="scan"><span>Check water</span><span class="menu-arrow" aria-hidden="true">&#8594;</span></a>
+    <a href="#map" data-nav="map"><span>Community map</span><span class="menu-arrow" aria-hidden="true">&#8594;</span></a>
+    <a href="#report" data-nav="report"><span>Report</span><span class="menu-arrow" aria-hidden="true">&#8594;</span></a>
+    <a href="#spec" data-nav="spec"><span>Synthetic spec, ground truth matrix and physical protocol</span><span class="menu-arrow" aria-hidden="true">&#8594;</span></a>
   </nav>
   <a class="btn btn-primary mobile-menu-cta" href="#scan">Check water <span aria-hidden="true">&#8594;</span></a>
   <div class="google-auth google-auth-menu" data-google-auth="menu"></div>
@@ -253,6 +253,51 @@
       <p class="benchmark-method"><a href="#spec">Open the synthetic spec page</a> for the full reproducible specification, what it does not test, the <strong>SYNTHETIC sensor variance benchmark</strong> (simulated phone archetypes across generated lighting, MAE and variance, not real phones), the ground truth protocol matrix (known standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), and the physical strip protocol that must run before any field accuracy claim. That matrix is not yet run, so no field accuracy is claimed.</p>
     </section>
 
+
+    <section class="super-checks" id="super-checks" aria-labelledby="super-title">
+      <div class="super-head">
+        <div>
+          <p class="eyebrow">Super checks, run them here</p>
+          <h2 id="super-title">Four guards a single photo cannot give you.</h2>
+          <p>Competitor strip apps fight wet glare, lighting bias and sensor differences. ClearWell answers with refusal friendly guards you can test on this page. Screening pH and free chlorine only, never proof that water is safe.</p>
+        </div>
+        <figure class="super-photo">
+          <img src="images/test-strip-glass.jpg" alt="A hand holding a water test strip above a glass of water beside its bottle" width="900" height="900" loading="lazy">
+          <figcaption>Real strip, real glass. Photo is illustrative. ClearWell reads only the pH and free chlorine pads.</figcaption>
+        </figure>
+      </div>
+      <div class="super-grid">
+        <article class="super-card">
+          <span class="super-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13M4 12h16M4 16h10"/><circle cx="19" cy="8" r="2"/></svg></span>
+          <h3>1. Glare median fusion</h3>
+          <p>Five sampled frames, one blown white by glare. The per channel median keeps the pad colour and rejects the glare frame instead of averaging it in.</p>
+          <button class="btn btn-primary" type="button" data-super="median">Run glare demo</button>
+          <p class="super-out" id="super-median-out" aria-live="polite">Seeded sampled RGB values. Live video capture is not claimed.</p>
+        </article>
+        <article class="super-card">
+          <span class="super-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="16" rx="2"/><rect x="13" y="4" width="7" height="16" rx="2"/><path d="M6.5 9h2M15.5 9h2M6.5 14h2M15.5 14h2"/></svg></span>
+          <h3>2. Duplicate strip consensus</h3>
+          <p>Two fresh strips, same water point. If they disagree, ClearWell keeps the worse severity and asks for a third strip or a lab sample.</p>
+          <button class="btn btn-primary" type="button" data-super="consensus">Run disagreement demo</button>
+          <p class="super-out" id="super-consensus-out" aria-live="polite">Seeded readings. A warning is never averaged away.</p>
+        </article>
+        <article class="super-card">
+          <span class="super-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.8h10v16.4H7z"/><path d="M10 8h4M10 12h4"/><path d="m9.5 17 5-2"/></svg></span>
+          <h3>3. Strip expiry guard</h3>
+          <p>Expired, long opened, wet or stained pads refuse the verdict before colour matching starts. The bottle instruction always wins.</p>
+          <label class="super-label">Bottle expiry date <input type="date" id="super-expiry" value="2026-01-01"></label>
+          <button class="btn btn-primary" type="button" data-super="expiry">Check this bottle</button>
+          <p class="super-out" id="super-expiry-out" aria-live="polite">Try a past date, then a future date.</p>
+        </article>
+        <article class="super-card">
+          <span class="super-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 5-7"/></svg></span>
+          <h3>4. Trend versus uncertainty</h3>
+          <p>A passport move only counts when it beats the stated uncertainty. Small moves get a retest, not a headline.</p>
+          <button class="btn btn-primary" type="button" data-super="trend">Run trend demo</button>
+          <p class="super-out" id="super-trend-out" aria-live="polite">Seeded passport readings, uncertainty plus or minus 0.2.</p>
+        </article>
+      </div>
+    </section>
     <div class="limit-band" role="note" data-reveal>
       <strong>What ClearWell cannot do.</strong>
       <span>A strip cannot detect bacteria, viruses, lead or many chemicals. ClearWell is a screening aid, not a lab. Repeated warnings should go to a certified lab test.</span>

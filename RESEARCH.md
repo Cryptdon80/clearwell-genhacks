@@ -272,3 +272,9 @@ No submission has been made from this research task.
 - LIFELINE showed the value of explicit evidence gaps, human approval and verifiable audit artifacts under uncertainty. Source: https://devpost.com/software/lifeline-dt95bv
 
 Implemented originally as Proof Thread. ClearWell does not copy a winner product or claim blockchain verification. It exposes the screening evidence chain, names missing proof, assigns the next owner, and gives the result a deterministic receipt code while keeping the screening limit attached.
+
+## Super build research, 2026-12-23
+- StripVision describes wet glare, lighting bias and sensor differences, and uses multi frame median fusion plus quality gates: https://stripvision.app/en/blog/how-we-turned-phone-camera-into-spectrophotometer and https://www.stripvision.app/
+- Smartphone pH colorimetry needs calibration because ambient light and auto white balance shift colour: https://www.mdpi.com/1424-8220/17/7/1604/xml
+- South African strip study: strips suit trend detection with standardised protocols, not regulatory enforcement, and phone reading did not beat visual reading there: https://www.ajol.info/index.php/sajsci/article/view/336863
+- ClearWell response, original: glare median fusion on sampled RGB, duplicate strip consensus keeping worse severity, strip expiry guard, trend versus uncertainty. Screening pH and free chlorine only, never proof water is safe. Live video capture is not claimed.

@@ -3221,7 +3221,87 @@
   function labHandoffJson(input) { return labHandoff(input).json; }
   function labHandoffJsonText(input) { return labHandoff(input).jsonText; }
 
+
+  /* Super checks: glare median, duplicate consensus, strip expiry guard,
+     and trend versus uncertainty. All screening only. */
+  function medianOf(values) {
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  function multiFrameMedian(frames) {
+    var clean = (frames || []).filter(function (f) {
+      return Array.isArray(f) && f.length === 3 && f.every(function (v) { return Number.isFinite(v) && v >= 0 && v <= 255; });
+    });
+    if (clean.length < 3) return { ok: false, framesUsed: clean.length, reason: "Need at least 3 sampled frames. One photo can hide glare, so ClearWell will not fuse fewer.", limit: "Screening pH and free chlorine only, never proof that water is safe." };
+    var median = [0, 1, 2].map(function (c) { return Math.round(medianOf(clean.map(function (f) { return f[c]; }))); });
+    var distances = clean.map(function (f) { return colourDistance(f, median); });
+    var glareFrames = distances.filter(function (d) { return d > 60; }).length;
+    var spread = Math.round(Math.max.apply(null, distances) * 10) / 10;
+    var stable = clean.length - glareFrames >= 3;
+    return {
+      ok: stable, framesUsed: clean.length, medianRgb: median,
+      glareFramesRejected: glareFrames, maxDistanceFromMedian: spread,
+      verdict: stable ? "Median colour kept. Glare frames were treated as outliers, not averaged into the pad." : "Too few stable frames after glare rejection. Retake in shade with the phone tilted slightly.",
+      method: "Per channel temporal median across sampled frames. This demo fuses sampled RGB values. Live video capture is not claimed.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe."
+    };
+  }
+  function duplicateConsensus(first, second) {
+    if (!first || !second || !Number.isFinite(first.ph) || !Number.isFinite(second.ph) || !Number.isFinite(first.chlorine) || !Number.isFinite(second.chlorine)) {
+      return { ok: false, decision: "incomplete", action: "Run two fresh strips from the same water point. One strip cannot confirm itself.", limit: "Screening only, never proof that water is safe." };
+    }
+    var phGap = Math.round(Math.abs(first.ph - second.ph) * 10) / 10;
+    var clGap = Math.round(Math.abs(first.chlorine - second.chlorine) * 10) / 10;
+    var rank = { good: 0, caution: 1, poor: 2, unclear: 3 };
+    var worst = (rank[first.severity] || 0) >= (rank[second.severity] || 0) ? first.severity : second.severity;
+    var agree = phGap <= 0.4 && clGap <= 0.5 && first.severity === second.severity;
+    return {
+      ok: agree, phGap: phGap, chlorineGapMgL: clGap, worstSeverityKept: worst,
+      decision: agree ? "Strips agree" : "Strips disagree",
+      action: agree ? "Keep the worse reading on the passport and follow its next step. Agreement raises confidence in the screening, not into a safety claim." : "Do not average the warning away. Run a third fresh strip. If it still disagrees, send a sample for lab testing.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe."
+    };
+  }
+  function stripExpiryGuard(input) {
+    input = input || {};
+    var today = input.today ? new Date(input.today) : new Date();
+    var expiry = input.expiryDate ? new Date(input.expiryDate) : null;
+    var openedDays = Number.isFinite(input.openedDaysAgo) ? input.openedDaysAgo : null;
+    var issues = [];
+    if (!expiry || isNaN(expiry)) issues.push("No expiry date entered. Read it off the bottle before trusting a result.");
+    else if (expiry < today) issues.push("Strip bottle is past its expiry date. Refuse the verdict and use a fresh bottle.");
+    if (openedDays !== null && openedDays > 90) issues.push("Bottle opened more than 90 days ago in this guard. Check the bottle instruction. Humidity can weaken pads.");
+    if (input.wetOrStained) issues.push("Pads look wet, stained or faded. Refuse the verdict and use a fresh strip.");
+    var daysLeft = expiry && !isNaN(expiry) ? Math.ceil((expiry - today) / 86400000) : null;
+    return {
+      ok: issues.length === 0, daysToExpiry: daysLeft, issues: issues,
+      action: issues.length ? issues[0] : "Bottle date and pad condition pass this guard. Still follow the bottle wait time and card gate.",
+      note: "The 90 day opened check is a ClearWell guard prompt, not a manufacturer rule. The bottle instruction always wins.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe."
+    };
+  }
+  function trendVsUncertainty(previous, current, uncertainty) {
+    var u = Number.isFinite(uncertainty) ? Math.abs(uncertainty) : 0.2;
+    if (!previous || !current || !Number.isFinite(previous.ph) || !Number.isFinite(current.ph)) {
+      return { ok: false, label: "No trend yet", action: "Save a second check for the same water point before calling anything a trend.", limit: "Screening only, never proof that water is safe." };
+    }
+    var phChange = Math.round((current.ph - previous.ph) * 10) / 10;
+    var clChange = Number.isFinite(previous.chlorine) && Number.isFinite(current.chlorine) ? Math.round((current.chlorine - previous.chlorine) * 10) / 10 : null;
+    var beyondNoise = Math.abs(phChange) > u * 2 || (clChange !== null && Math.abs(clChange) > 0.5);
+    return {
+      ok: true, phChange: phChange, chlorineChangeMgL: clChange, uncertaintyUsed: u,
+      label: beyondNoise ? "Change is larger than the stated uncertainty" : "Change sits inside the stated uncertainty",
+      action: beyondNoise ? "Treat this as a real screening change. Follow the worse reading, retest on schedule, and escalate repeated warnings to a lab." : "Do not celebrate or panic over this move yet. Retest with a fresh strip in even light.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe."
+    };
+  }
+
   return {
+    multiFrameMedian: multiFrameMedian,
+    duplicateConsensus: duplicateConsensus,
+    stripExpiryGuard: stripExpiryGuard,
+    trendVsUncertainty: trendVsUncertainty,
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
     CHLORINE_SCALE: CHLORINE_SCALE,

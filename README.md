@@ -97,3 +97,6 @@ Field testing with real strips at a school or compound against certified lab res
 ## Licence
 
 MIT. Use it, fork it, and please keep the safety boundary intact: screening only, never proof that water is safe.
+
+## Super checks
+Glare median fusion, duplicate strip consensus, strip expiry guard and trend versus uncertainty run on the home page with seeded demo inputs labelled. Screening pH and free chlorine only, never proof water is safe.

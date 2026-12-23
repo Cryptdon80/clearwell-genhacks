@@ -38,3 +38,6 @@
 - Calibration anchor check with lighting status, stated uncertainty and refusal on failed anchors.
 - Neighbour Alert guardrails: calm wording, colour thresholds, RED confirmation, alert expiry and rounded area.
 - Plain text lab handoff sheet with receipt code, limits and certified lab next step.
+
+## Super build, 2026-12-23
+Glare median fusion, duplicate strip consensus, strip expiry guard, trend versus uncertainty, real strip photo, menu words with small arrows. Screening only.

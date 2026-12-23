@@ -2447,6 +2447,27 @@
     document.body.removeChild(ta);
   }
 
+
+  /* Super checks: real core functions, seeded demo inputs labelled. */
+  document.querySelectorAll("[data-super]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var kind = btn.getAttribute("data-super");
+      if (kind === "median") {
+        var r = core.multiFrameMedian([[214,176,72],[218,180,76],[255,255,255],[212,174,70],[216,178,74]]);
+        $("#super-median-out").textContent = r.verdict + " Median RGB " + r.medianRgb.join(", ") + ". Glare frames rejected: " + r.glareFramesRejected + " of " + r.framesUsed + ". " + r.method;
+      } else if (kind === "consensus") {
+        var c = core.duplicateConsensus({ph:7.1,chlorine:0.4,severity:"good"},{ph:6.2,chlorine:0.1,severity:"caution"});
+        $("#super-consensus-out").textContent = c.decision + ". pH gap " + c.phGap + ", free chlorine gap " + c.chlorineGapMgL + " mg/L. Worse severity kept: " + c.worstSeverityKept + ". " + c.action;
+      } else if (kind === "expiry") {
+        var e = core.stripExpiryGuard({expiryDate: $("#super-expiry").value, openedDaysAgo: 20});
+        $("#super-expiry-out").textContent = (e.ok ? "Pass. " : "Refused. ") + e.action + " " + e.note;
+      } else if (kind === "trend") {
+        var t = core.trendVsUncertainty({ph:7.2,chlorine:0.5},{ph:6.6,chlorine:0.1},0.2);
+        $("#super-trend-out").textContent = t.label + ". pH change " + t.phChange + ", free chlorine change " + t.chlorineChangeMgL + " mg/L. " + t.action;
+      }
+    });
+  });
+
   /* A fresh landing always opens Home. Check water is an action
      inside Home, not the landing screen. In session navigation
      after this still uses the hash normally. */
