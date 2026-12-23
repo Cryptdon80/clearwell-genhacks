@@ -266,6 +266,161 @@
     playReel(reading, sourceLabel);
   }
 
+
+  /* ---------- Invisible Glass X-Ray Reveal + Welltone ----------
+     The glass starts clear. Reveal blooms only pH and free chlorine
+     filaments, coloured by each pad status. Welltone repeats the same
+     result as a short sound signature, with bars when sound is off. */
+  function filamentPaths(filament, offset) {
+    var paths = "";
+    for (var i = 0; i < filament.strands; i++) {
+      var spread = filament.strands === 1 ? 0 : i / (filament.strands - 1) - 0.5;
+      var baseX = 160 + offset + spread * 92;
+      var sway = Math.sin((i + 1) * 1.7 + offset) * (18 + filament.intensity * 22);
+      var topY = 292 - filament.intensity * (150 + (i % 4) * 18);
+      var midY = 238 - (i % 3) * 16;
+      paths += '<path class="xray-filament xray-' + filament.id + '" d="M' + baseX.toFixed(1) +
+        ' 318 C ' + (baseX + sway).toFixed(1) + ' ' + midY + ', ' +
+        (baseX - sway).toFixed(1) + ' ' + (topY + 58).toFixed(1) + ', ' +
+        (baseX + sway * 0.45).toFixed(1) + ' ' + topY.toFixed(1) +
+        '" stroke="' + filament.colour + '" style="animation-delay:' + (i * 55) + 'ms"/>';
+      paths += '<circle class="xray-node" cx="' + (baseX + sway * 0.45).toFixed(1) +
+        '" cy="' + topY.toFixed(1) + '" r="' + (2.4 + filament.intensity * 2.2).toFixed(1) +
+        '" fill="' + filament.colour + '" style="animation-delay:' + (260 + i * 55) + 'ms"/>';
+    }
+    return paths;
+  }
+  function xrayHtml(reading) {
+    var reveal = core.glassReveal({
+      ph: reading.ph, chlorine: reading.chlorine, verdict: reading.verdict
+    });
+    var tone = core.welltone({
+      ph: reading.ph, chlorine: reading.chlorine, verdict: reading.verdict
+    });
+    var legend = reveal.filaments.map(function (f) {
+      return '<li class="xray-legend-item status-' + f.status + '">' +
+        '<span class="xray-swatch" style="background:' + f.colour + '"></span><div>' +
+        "<strong>" + esc(f.label) + (f.value === null ? "" : " " + f.value.toFixed(1) + (f.unit ? " " + f.unit : "")) + "</strong>" +
+        "<small>" + esc(f.note) + "</small></div></li>";
+    }).join("");
+    var bars = tone.notes.map(function (note, i) {
+      return '<span class="waterprint-bar" data-note="' + i + '" style="height:' +
+        Math.round(18 + note.bar * 54) + 'px" title="' + esc(note.label) + '"></span>';
+    }).join("");
+    return '<section class="xray-card" id="xray-card" aria-labelledby="xray-title">' +
+      '<div class="xray-copy"><p class="result-kicker">' + icon("scan") + "Invisible Glass X-Ray Reveal</p>" +
+      '<h2 id="xray-title">Clear water can still hide a warning.</h2>' +
+      "<p>" + esc(reveal.prompt) + " Only the two screened signals appear. No invented readings, no lab claim.</p>" +
+      '<ul class="xray-legend">' + legend + "</ul>" +
+      '<div class="xray-verdict" id="xray-verdict" aria-live="polite" hidden>' +
+        "<strong>" + esc(reveal.verdict.statusLabel) + "</strong>" +
+        "<span>" + esc(reveal.verdict.action) + "</span></div>" +
+      '<p class="xray-disclaimer">' + esc(reveal.disclaimer) + "</p></div>" +
+      '<div class="xray-stage">' +
+        '<svg class="xray-glass" viewBox="0 0 320 360" role="img" aria-label="A clear glass of water. Tap Reveal to show pH and free chlorine filaments coloured by screening status.">' +
+          '<defs><clipPath id="xray-water-clip"><path d="M84 58 L101 304 Q103 322 122 322 H198 Q217 322 219 304 L236 58 Q160 76 84 58 Z"/></clipPath>' +
+          '<linearGradient id="xray-water" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#bfe9dc" stop-opacity="0.34"/><stop offset="1" stop-color="#2ea88f" stop-opacity="0.16"/></linearGradient></defs>' +
+          '<ellipse class="xray-shadow" cx="160" cy="334" rx="82" ry="12"/>' +
+          '<g clip-path="url(#xray-water-clip)">' +
+            '<path class="xray-water-fill" d="M78 92 Q118 76 160 92 T242 92 L224 322 H96 Z" fill="url(#xray-water)"/>' +
+            '<g class="xray-filaments">' +
+              filamentPaths(reveal.filaments[0], -24) +
+              filamentPaths(reveal.filaments[1], 24) +
+            "</g>" +
+            '<g class="xray-bubbles" aria-hidden="true">' +
+              '<circle cx="118" cy="282" r="4"/><circle cx="146" cy="238" r="3"/><circle cx="196" cy="266" r="5"/><circle cx="214" cy="196" r="3"/><circle cx="104" cy="176" r="2.6"/>' +
+            "</g>" +
+            '<path class="xray-shine" d="M104 78 L118 292"/>' +
+          "</g>" +
+          '<path class="xray-outline" d="M78 42 L96 306 Q98 330 124 330 H196 Q222 330 224 306 L242 42"/>' +
+          '<ellipse class="xray-rim" cx="160" cy="42" rx="82" ry="14"/>' +
+          '<path class="xray-surface" d="M84 92 Q118 76 160 92 T236 92"/>' +
+        "</svg>" +
+        '<div class="xray-actions">' +
+          '<button class="btn btn-primary" id="xray-reveal" type="button" aria-expanded="false">' + icon("eye") + "Reveal</button>" +
+          '<button class="btn btn-ghost" id="waterprint-play" type="button">' + icon("wave") + "Play Waterprint</button>" +
+        "</div>" +
+        '<div class="waterprint" aria-label="Welltone Waterprint visual bars">' +
+          '<div class="waterprint-bars" id="waterprint-bars">' + bars + "</div>" +
+          '<p id="waterprint-note" aria-live="polite"><strong>Welltone Waterprint.</strong> ' +
+          esc(tone.description) + " " + esc(tone.disclaimer) + "</p>" +
+        "</div>" +
+      "</div></section>";
+  }
+  var welltoneCtx = null;
+  var welltoneTimers = [];
+  function stopWelltoneVisual() {
+    welltoneTimers.forEach(function (t) { clearTimeout(t); });
+    welltoneTimers = [];
+    document.querySelectorAll(".waterprint-bar").forEach(function (bar) {
+      bar.classList.remove("active");
+    });
+  }
+  function playWelltone(reading) {
+    var tone = core.welltone({
+      ph: reading.ph, chlorine: reading.chlorine, verdict: reading.verdict
+    });
+    var noteEl = $("#waterprint-note");
+    var bars = document.querySelectorAll(".waterprint-bar");
+    stopWelltoneVisual();
+    tone.notes.forEach(function (note, i) {
+      welltoneTimers.push(setTimeout(function () {
+        bars.forEach(function (bar) { bar.classList.remove("active"); });
+        if (bars[i]) bars[i].classList.add("active");
+      }, reduceMotion ? 0 : note.start * 1000));
+    });
+    welltoneTimers.push(setTimeout(stopWelltoneVisual, reduceMotion ? 80 : tone.duration * 1000 + 120));
+
+    var AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) {
+      if (noteEl) noteEl.innerHTML = "<strong>Welltone Waterprint.</strong> Sound is not available here, so the signature is shown as bars. " + esc(tone.description);
+      return;
+    }
+    try {
+      if (!welltoneCtx) welltoneCtx = new AudioCtor();
+      if (welltoneCtx.state === "suspended") welltoneCtx.resume();
+      var startAt = welltoneCtx.currentTime + 0.04;
+      var master = welltoneCtx.createGain();
+      var filter = welltoneCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 1800;
+      master.gain.value = 0.9;
+      filter.connect(master);
+      master.connect(welltoneCtx.destination);
+      tone.notes.forEach(function (note) {
+        var osc = welltoneCtx.createOscillator();
+        var gain = welltoneCtx.createGain();
+        var t = startAt + note.start;
+        osc.type = note.type;
+        osc.frequency.setValueAtTime(note.frequency, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(note.gain, t + 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + note.duration);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start(t);
+        osc.stop(t + note.duration + 0.05);
+      });
+      if (noteEl) noteEl.innerHTML = "<strong>Welltone Waterprint playing.</strong> " + esc(tone.description) + " " + esc(tone.disclaimer);
+    } catch (e) {
+      if (noteEl) noteEl.innerHTML = "<strong>Welltone Waterprint.</strong> Sound was blocked here, so the signature is shown as bars. " + esc(tone.description);
+    }
+  }
+  function wireXray(reading) {
+    var card = $("#xray-card");
+    var revealBtn = $("#xray-reveal");
+    var verdict = $("#xray-verdict");
+    if (revealBtn && card) revealBtn.addEventListener("click", function () {
+      var revealed = card.classList.toggle("is-revealed");
+      revealBtn.setAttribute("aria-expanded", revealed ? "true" : "false");
+      revealBtn.innerHTML = icon("eye") + (revealed ? "Hide reveal" : "Reveal");
+      if (verdict) verdict.hidden = !revealed;
+    });
+    var playBtn = $("#waterprint-play");
+    if (playBtn) playBtn.addEventListener("click", function () { playWelltone(reading); });
+  }
+
   function renderPassportHome() {
     var el = $("#passport-home");
     if (el) el.innerHTML = passportHtml(core.passportFor(allChecks(), "School gate area", confirmations()), true);
@@ -702,6 +857,8 @@
         '<p class="result-source">' + esc(r.sourceLabel) + " &middot; " + fmtDate(r.date) + "</p>" +
       "</div>" +
 
+      xrayHtml(reading) +
+
       reelHtml(reading, r.sourceLabel) +
 
       '<div class="reading-grid">' +
@@ -751,6 +908,7 @@
       "</div>";
 
 
+    wireXray(reading);
     wireReel(reading, r.sourceLabel);
 
     var voiceBtn = $("#voice-result");

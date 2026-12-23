@@ -713,3 +713,100 @@ body, .topbar, .step, .hero-card, .sample-card, .result-banner, .reading-card,
   .reel-pad, .reel-freeze-badge { transition: none; }
   .reel-strip, .scan-reel-strip, .reel-freeze-badge { transform: none; }
 }
+
+/* Invisible Glass X-Ray Reveal: clear first, screened signals only */
+.xray-card {
+  display: grid; gap: 28px; align-items: center;
+  background: radial-gradient(circle at 78% 42%, var(--teal-50), var(--surface) 58%);
+  border: 1px solid var(--line); border-radius: 28px;
+  padding: clamp(24px, 4vw, 40px); margin-bottom: 16px; box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+@media (min-width: 880px) { .xray-card { grid-template-columns: 1.05fr 0.95fr; } }
+.xray-copy .result-kicker { display: flex; align-items: center; gap: 8px; color: var(--teal-600); }
+.xray-copy .result-kicker .icon { width: 20px; height: 20px; }
+.xray-copy h2 { font-size: clamp(1.9rem, 4.8vw, 3rem); color: var(--heading); margin-bottom: 12px; max-width: 14ch; }
+.xray-copy > p { color: var(--muted); font-size: 1.05rem; max-width: 56ch; }
+.xray-legend { list-style: none; display: grid; gap: 10px; padding: 0; margin: 22px 0; }
+.xray-legend-item {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px;
+}
+.xray-legend-item strong { display: block; color: var(--heading); }
+.xray-legend-item small { color: var(--muted); }
+.xray-swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; margin-top: 4px; box-shadow: 0 0 0 5px var(--teal-50); }
+.xray-verdict {
+  display: grid; gap: 5px; margin: 18px 0;
+  background: var(--teal-50); border: 1.5px solid var(--teal-600);
+  border-radius: 18px; padding: 17px 19px; color: var(--ink);
+}
+.xray-verdict strong { color: var(--heading); font-size: 1.18rem; }
+.xray-verdict[hidden] { display: none; }
+.xray-disclaimer {
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--amber-bg); border: 1px solid var(--amber-line); color: var(--amber-text);
+  font-size: 0.95rem;
+}
+.xray-stage { display: grid; justify-items: center; gap: 18px; min-width: 0; }
+.xray-glass { width: min(100%, 360px); height: auto; display: block; overflow: visible; }
+.xray-shadow { fill: rgba(4, 51, 46, 0.14); }
+:root[data-theme="dark"] .xray-shadow { fill: rgba(0, 0, 0, 0.42); }
+.xray-outline, .xray-rim {
+  fill: rgba(255, 255, 255, 0.08); stroke: var(--teal-600);
+  stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.xray-rim { fill: rgba(191, 233, 220, 0.12); }
+.xray-surface { fill: none; stroke: var(--teal-600); stroke-width: 2.4; stroke-linecap: round; opacity: 0.72; }
+.xray-shine { stroke: rgba(255, 255, 255, 0.72); stroke-width: 13; stroke-linecap: round; opacity: 0.42; }
+.xray-bubbles circle { fill: rgba(255, 255, 255, 0.5); stroke: var(--teal-600); stroke-width: 1; opacity: 0.55; }
+.xray-filaments { opacity: 0; transition: opacity 0.35s ease; }
+.xray-filament {
+  fill: none; stroke-width: 2.6; stroke-linecap: round; opacity: 0.82;
+  stroke-dasharray: 340; stroke-dashoffset: 340;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.xray-node { opacity: 0; transform-origin: center; }
+.xray-card.is-revealed .xray-filaments { opacity: 1; }
+.xray-card.is-revealed .xray-filament { animation: xrayBloom 1.25s ease forwards; }
+.xray-card.is-revealed .xray-node { animation: xrayNode 0.55s ease forwards; }
+.xray-card.is-revealed .xray-glass { animation: xrayGlassPulse 1.4s ease; }
+@keyframes xrayBloom { to { stroke-dashoffset: 0; } }
+@keyframes xrayNode { from { opacity: 0; } to { opacity: 0.95; } }
+@keyframes xrayGlassPulse {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+.xray-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; }
+.xray-actions .icon { width: 20px; height: 20px; }
+.waterprint {
+  width: 100%; max-width: 420px; text-align: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 18px;
+}
+.waterprint-bars {
+  min-height: 78px; display: flex; align-items: end; justify-content: center; gap: 12px;
+  padding: 4px 8px 0; border-bottom: 2px solid var(--line);
+}
+.waterprint-bar {
+  width: 26px; border-radius: 999px 999px 6px 6px;
+  background: linear-gradient(180deg, var(--teal-600), var(--teal-700));
+  opacity: 0.34; transform-origin: bottom;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+.waterprint-bar.active { opacity: 1; transform: scaleY(1.12); background: linear-gradient(180deg, #e9c46a, var(--teal-600)); }
+.waterprint p { color: var(--muted); font-size: 0.94rem; margin-top: 13px; }
+.waterprint p strong { color: var(--heading); }
+@media (max-width: 640px) {
+  .xray-card { padding: 22px 18px; }
+  .xray-copy h2 { max-width: none; }
+  .xray-actions .btn { width: 100%; }
+  .waterprint-bar { width: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xray-filaments, .waterprint-bar { transition: none; }
+  .xray-card.is-revealed .xray-filament,
+  .xray-card.is-revealed .xray-node,
+  .xray-card.is-revealed .xray-glass { animation: none; }
+  .xray-card.is-revealed .xray-filament { stroke-dashoffset: 0; }
+  .xray-card.is-revealed .xray-node { opacity: 0.95; }
+}

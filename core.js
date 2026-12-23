@@ -525,6 +525,139 @@
     };
   }
 
+  /* ---------- Invisible Glass X-Ray Reveal ----------
+     The glass looks clear until the reveal. Only the two things this
+     strip actually screens become visible: pH and free chlorine.
+     Filament colour and density follow each pad status. Nothing here
+     claims hardness, nitrate, bacteria or any other unseen reading. */
+  var XRAY_DISCLAIMER =
+    "X-Ray Reveal is a visualization of the pH and free chlorine screening only. It does not show hardness, nitrate, bacteria, viruses, lead or other chemicals. Screening, not a lab test, and never proof that water is safe.";
+  var XRAY_COLOURS = {
+    good: "#1d9d6c", caution: "#e08a00", poor: "#d92d20", unclear: "#8aa39b"
+  };
+
+  function phStatus(ph, unclear) {
+    if (unclear || !isFinite(Number(ph))) return "unclear";
+    ph = Number(ph);
+    if (ph < 5.5 || ph > 9.0) return "poor";
+    if (ph < 6.5 || ph > 8.5) return "caution";
+    return "good";
+  }
+  function chlorineStatus(chlorine, unclear) {
+    if (unclear || !isFinite(Number(chlorine))) return "unclear";
+    chlorine = Number(chlorine);
+    if (chlorine > 5) return "poor";
+    if (chlorine < 0.2 || chlorine > 1.5) return "caution";
+    return "good";
+  }
+  function xrayIntensity(kind, value, status) {
+    if (status === "unclear") return 0.18;
+    var v = Number(value);
+    var deviation = kind === "ph"
+      ? Math.max(0, 6.5 - v, v - 8.5)
+      : Math.max(0, 0.2 - v, v - 1.5);
+    var scale = kind === "ph" ? 2.2 : 4.5;
+    return Math.round(clamp(0.34 + deviation / scale, 0.34, 1) * 1000) / 1000;
+  }
+  function xrayFilament(kind, label, value, unit, status, note) {
+    var intensity = xrayIntensity(kind, value, status);
+    return {
+      id: kind,
+      label: label,
+      value: status === "unclear" ? null : Math.round(Number(value) * 10) / 10,
+      unit: unit,
+      status: status,
+      colour: XRAY_COLOURS[status],
+      intensity: intensity,
+      strands: status === "unclear" ? 4 : Math.round(7 + intensity * 11),
+      note: note
+    };
+  }
+  function glassReveal(input) {
+    var data = input || {};
+    var v = data.verdict || {};
+    var unclear = v.severity === "unclear";
+    var ph = Number(data.ph), chlorine = Number(data.chlorine);
+    var filaments = [
+      xrayFilament("ph", "pH", ph, "", phStatus(ph, unclear),
+        unclear ? "Not read. The photo was not clear enough." :
+          ph < 6.5 ? "Below the usual 6.5 to 8.5 strip range." :
+          ph > 8.5 ? "Above the usual 6.5 to 8.5 strip range." :
+          "Inside the usual 6.5 to 8.5 strip range."),
+      xrayFilament("chlorine", "Free chlorine", chlorine, "mg/L", chlorineStatus(chlorine, unclear),
+        unclear ? "Not read. The photo was not clear enough." :
+          chlorine < 0.2 ? "No chlorine residual detected." :
+          chlorine > 1.5 ? "Higher than a normal treated water level." :
+          "In the range expected for treated water.")
+    ];
+    return {
+      title: "Invisible Glass X-Ray Reveal",
+      prompt: "The glass looks clear. Tap Reveal to see what the strip screened.",
+      filaments: filaments,
+      verdict: {
+        severity: v.severity || "unclear",
+        statusLabel: v.statusLabel || "Do not rely on this result",
+        action: v.action || "Retake the photo in bright, even light."
+      },
+      disclaimer: XRAY_DISCLAIMER
+    };
+  }
+
+  /* ---------- Welltone Waterprint ----------
+     A short sound signature from the same two readings. pH sets the
+     opening pitch, chlorine answers, and the verdict chooses whether
+     the last notes rise, hold, fall or stay muted. It is a memory aid,
+     not another measurement. Bars carry the same shape without sound. */
+  function toneFrequency(value, min, max, low, high) {
+    var t = clamp((Number(value) - min) / (max - min), 0, 1);
+    if (!isFinite(t)) t = 0.5;
+    return Math.round(low * Math.pow(high / low, t));
+  }
+  function welltone(input) {
+    var data = input || {};
+    var v = data.verdict || {};
+    var severity = v.severity || "unclear";
+    var phFreq = toneFrequency(data.ph, 5, 9, 262, 523);
+    var chlorineFreq = toneFrequency(data.chlorine, 0, 3, 330, 660);
+    var endings = {
+      good: [1.25, 1.5],
+      caution: [1, 0.94],
+      poor: [0.89, 0.75],
+      unclear: [0.82, 0.82]
+    };
+    var end = endings[severity] || endings.unclear;
+    var raw = [
+      { label: "pH", frequency: phFreq, start: 0, duration: 0.42 },
+      { label: "Free chlorine", frequency: chlorineFreq, start: 0.34, duration: 0.42 },
+      { label: "Verdict", frequency: Math.round(phFreq * end[0]), start: 0.72, duration: 0.4 },
+      { label: "Next step", frequency: Math.round(phFreq * end[1]), start: 1.08, duration: 0.62 }
+    ];
+    var notes = raw.map(function (note) {
+      var frequency = clamp(note.frequency, 160, 880);
+      return {
+        label: note.label,
+        frequency: frequency,
+        start: note.start,
+        duration: note.duration,
+        type: severity === "unclear" ? "triangle" : "sine",
+        gain: severity === "unclear" ? 0.08 : 0.14,
+        bar: Math.round(clamp((frequency - 160) / 720, 0.12, 1) * 1000) / 1000
+      };
+    });
+    return {
+      name: "Welltone Waterprint",
+      severity: severity,
+      notes: notes,
+      duration: 1.78,
+      description: severity === "good" ? "Two clear notes, then a rising finish." :
+        severity === "caution" ? "Two notes, then a held warning finish." :
+        severity === "poor" ? "Two notes, then a falling warning finish." :
+        "Muted notes. The photo needs a retake before any verdict.",
+      disclaimer: "Sound signature only. It repeats the screening result in tone and does not measure anything new."
+    };
+  }
+
+
   return {
     LIMIT_TEXT: LIMIT_TEXT,
     PH_SCALE: PH_SCALE,
@@ -552,6 +685,9 @@
     reelColourAt: reelColourAt,
     reelPhase: reelPhase,
     reactionReel: reactionReel,
-    reelFrameAt: reelFrameAt
+    reelFrameAt: reelFrameAt,
+    XRAY_DISCLAIMER: XRAY_DISCLAIMER,
+    glassReveal: glassReveal,
+    welltone: welltone
   };
 });
