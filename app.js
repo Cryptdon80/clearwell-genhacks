@@ -27,6 +27,9 @@
     mobileMenu.querySelectorAll("a").forEach(function (a) {
       a.addEventListener("click", function () { setMenu(false); });
     });
+    mobileMenu.addEventListener("click", function (e) {
+      if (e.target === mobileMenu && menuIsOpen()) setMenu(false);
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && menuIsOpen()) { setMenu(false); menuBtn.focus(); }
     });

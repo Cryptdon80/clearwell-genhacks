@@ -39,3 +39,14 @@ test("mobile menu stays words with arrows, unchanged count", () => {
   const menu = html.slice(html.indexOf('id="mobile-menu"'), html.indexOf("</div>", html.indexOf('mobile-menu-note')));
   assert.equal((menu.match(/menu-arrow/g) || []).length, 5);
 });
+
+test("menu button shows X when open and hamburger when closed", () => {
+  const app = read("app.js");
+  assert.match(html, /id="menu-btn"[^>]*aria-expanded="false"[^>]*aria-label="Open menu"/);
+  assert.equal((html.match(/class="menu-btn-line"/g) || []).length, 3);
+  assert.match(css, /\.menu-btn\[aria-expanded="true"\] \.menu-btn-line:nth-child\(1\)\{transform:translateY\(7\.4px\) rotate\(45deg\)\}/);
+  assert.match(css, /\.menu-btn\[aria-expanded="true"\] \.menu-btn-line:nth-child\(2\)\{opacity:0/);
+  assert.match(css, /\.menu-btn\[aria-expanded="true"\] \.menu-btn-line:nth-child\(3\)\{transform:translateY\(-7\.4px\) rotate\(-45deg\)\}/);
+  assert.match(app, /aria-label", open \? "Close menu" : "Open menu"/);
+  assert.match(app, /e\.key === "Escape" && menuIsOpen\(\)/);
+});
