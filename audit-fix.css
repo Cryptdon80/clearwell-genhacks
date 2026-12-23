@@ -1,0 +1,13 @@
+/* Master audit fix 2026-12-23. Local only, not deployed. */
+html,body{overflow-x:clip!important;max-width:100%}
+img,video{max-width:100%}
+header{max-width:100vw}
+.hero h1{color:#07332b!important}.hero-copy>p,.hero .lede,.hero-note{color:#33524b!important}.hero-pill{color:#07332b!important;background:#ffffffd9!important}header .menu-btn{color:#fff!important}
+
+
+:root[data-theme="dark"] .hero{background:#06231e!important;color:#f2fffb!important}
+:root[data-theme="dark"] .hero h1{color:#f2fffb!important}
+:root[data-theme="dark"] .hero-copy>p,:root[data-theme="dark"] .hero-note{color:#d7f3ea!important}
+:root:not([data-theme="dark"]) .hero{background:#eefaf5!important}
+:root:not([data-theme="dark"]) .hero h1{color:#07332b!important}
+
