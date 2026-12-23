@@ -481,8 +481,11 @@
       $("#screen-" + s).hidden = s !== name;
     });
     document.querySelectorAll("[data-nav]").forEach(function (a) {
-      a.classList.toggle("active", a.getAttribute("data-nav") === name ||
-        (name === "result" && a.getAttribute("data-nav") === "scan"));
+      var isActive = a.getAttribute("data-nav") === name ||
+        (name === "result" && a.getAttribute("data-nav") === "scan");
+      a.classList.toggle("active", isActive);
+      if (isActive) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
     });
     if (name === "home") renderPassportHome();
     if (name === "map") renderMap();
