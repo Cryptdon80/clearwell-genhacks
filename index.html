@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ClearWell. Screen a water test strip with your phone</title>
+<meta name="description" content="ClearWell turns a phone photo of a water test strip into a plain language screening result and a community warning map. Screening only, never proof that water is safe.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 6C50 6 16 44 16 64a34 34 0 0 0 68 0C84 44 50 6 50 6Z' fill='%230a5c53'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="topbar">
+  <a class="brand" href="#home" aria-label="ClearWell home">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span>ClearWell</span>
+  </a>
+  <nav class="topnav" aria-label="Main">
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#scan" data-nav="scan">Check water</a>
+    <a href="#map" data-nav="map">Community map</a>
+    <a href="#report" data-nav="report">Report</a>
+  </nav>
+  <span class="topbar-note">No login needed</span>
+</header>
+
+<main id="main">
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home" aria-labelledby="home-title">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">For wells, boreholes and school water points</p>
+        <h1 id="home-title">Families drink from wells they cannot test.</h1>
+        <p class="lede">ClearWell reads a basic water test strip from a phone photo, explains the result in plain words, and helps your area spot repeated warnings. It screens. It never claims water is safe.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-large" href="#scan">Check water</a>
+          <a class="btn btn-ghost btn-large" href="#scan" data-action="samples">Try a sample strip</a>
+        </div>
+        <p class="hero-note">Takes under a minute. Works with the sample strips below, no account, no special hardware for the demo.</p>
+        <ul class="hero-proof">
+          <li><strong>2 pads read</strong><span>pH and free chlorine</span></li>
+          <li><strong>Retake, not a guess</strong><span>unclear photos are refused</span></li>
+          <li><strong>Area only</strong><span>no exact home pin, ever</span></li>
+        </ul>
+      </div>
+
+      <div class="hero-visual" id="droplet-stage" aria-hidden="true">
+        <div class="ripple ripple-1"></div>
+        <div class="ripple ripple-2"></div>
+        <div class="droplet" id="droplet">
+          <div class="droplet-shine"></div>
+          <div class="droplet-strip">
+            <span class="pad pad-ph"></span>
+            <span class="pad pad-cl"></span>
+          </div>
+        </div>
+        <div class="hero-card hero-card-a">
+          <span class="dot dot-good"></span>
+          <div><strong>pH 7.2</strong><small>within strip range</small></div>
+        </div>
+        <div class="hero-card hero-card-b">
+          <span class="dot dot-amber"></span>
+          <div><strong>School gate area</strong><small>3 warnings this week, sample data</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="steps" aria-label="How ClearWell works">
+      <article class="step">
+        <span class="step-num">1</span>
+        <h2>Photograph the strip</h2>
+        <p>Place the strip beside the calibration card and line it up in the frame. ClearWell corrects for the light first, then reads each pad.</p>
+      </article>
+      <article class="step">
+        <span class="step-num">2</span>
+        <h2>Get one clear action</h2>
+        <p>Looks within strip range, treat and retest, or do not rely on this result. One status, one reason, one next step.</p>
+      </article>
+      <article class="step">
+        <span class="step-num">3</span>
+        <h2>Warn the area</h2>
+        <p>Save the check under an area label like a school or street. Repeated poor results become a hotspot others can act on.</p>
+      </article>
+    </div>
+
+    <div class="limit-band" role="note">
+      <strong>What ClearWell cannot do.</strong>
+      <span>A strip cannot detect bacteria, viruses, lead or many chemicals. ClearWell is a screening aid, not a lab. Repeated warnings should go to a certified lab test.</span>
+    </div>
+  </section>
+
+  <!-- SCAN -->
+  <section class="screen" id="screen-scan" aria-labelledby="scan-title" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">Step 1 of 2</p>
+      <h1 id="scan-title">Line up the strip</h1>
+      <p class="lede">Pick a sample strip to see the full flow, or upload your own photo taken inside this frame. The white and black squares are the calibration card. They correct for the light before any pad is read.</p>
+    </div>
+
+    <div class="scan-layout">
+      <div class="scan-stage">
+        <div class="frame" id="frame">
+          <canvas id="scan-canvas" width="640" height="800" aria-label="Strip photo preview with calibration overlay"></canvas>
+          <div class="overlay" id="overlay" aria-hidden="true"></div>
+          <p class="frame-empty" id="frame-empty">Choose a sample strip or upload a photo.<br>The strip sits on the left, the calibration card on the right.</p>
+        </div>
+        <ol class="read-progress" id="read-progress" aria-live="polite">
+          <li data-step="calibration">Calibration card</li>
+          <li data-step="pads">Reading pads</li>
+          <li data-step="confidence">Confidence check</li>
+        </ol>
+        <button class="btn btn-primary btn-large btn-block" id="read-btn" type="button" disabled>Read this strip</button>
+        <p class="scan-hint" id="scan-hint">Bright, even light works best. Keep the strip flat and fill the frame.</p>
+      </div>
+
+      <div class="scan-side">
+        <h2 class="side-title">Sample strips</h2>
+        <p class="side-note">Seeded for judging. Each one runs through the same colour sampling and scoring as an uploaded photo.</p>
+        <div class="sample-grid" id="sample-grid" role="group" aria-label="Sample strips"></div>
+
+        <h2 class="side-title">Your own photo</h2>
+        <p class="side-note">Photograph the strip and card inside the frame outline, then upload it here. The photo stays on this device. Nothing is sent anywhere.</p>
+        <label class="btn btn-ghost btn-block upload-label" for="photo-input">Upload a strip photo</label>
+        <input id="photo-input" type="file" accept="image/*" capture="environment" hidden>
+        <p class="upload-name" id="upload-name" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="screen-result" aria-labelledby="result-title" hidden>
+    <div id="result-root"></div>
+  </section>
+
+  <!-- MAP -->
+  <section class="screen" id="screen-map" aria-labelledby="map-title" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">Community water map</p>
+      <h1 id="map-title">One check helps a household. Saved checks help the area.</h1>
+      <p class="lede">Checks are stored under an area label only, like a school gate or a street name. There is no exact home pin. Seeded checks are labelled sample data so nobody mistakes them for real reports.</p>
+    </div>
+    <div id="hotspot-root" aria-live="polite"></div>
+    <div class="map-layout">
+      <div class="map-card">
+        <div class="map-svg-wrap" id="map-svg-wrap"></div>
+        <ul class="map-legend">
+          <li><span class="dot dot-good"></span>Within strip range</li>
+          <li><span class="dot dot-amber"></span>Treat and retest</li>
+          <li><span class="dot dot-red"></span>Poor reading</li>
+          <li><span class="dot dot-ring"></span>Hotspot area</li>
+        </ul>
+      </div>
+      <div class="map-side">
+        <h2 class="side-title">Recent checks</h2>
+        <div id="checks-list"></div>
+        <a class="btn btn-primary btn-block" href="#scan">Add a check</a>
+        <button class="btn btn-quiet btn-block" id="clear-saved" type="button">Remove my saved checks</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section class="screen" id="screen-report" aria-labelledby="report-title" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">Shareable summary</p>
+      <h1 id="report-title">Report</h1>
+      <p class="lede">A clean summary for a school group, compound chat or the person responsible for the water point. It carries the readings, the action and the limit, so it cannot be forwarded as proof that water is safe.</p>
+    </div>
+    <div id="report-root"></div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p><strong>ClearWell</strong> is a screening aid for visible strip indicators such as pH and chlorine. It cannot detect bacteria, viruses, lead or many chemicals, and it never declares water safe.</p>
+  <p class="footer-small">Built for GenHacks, Healthcare and Environmental track. Sample checks on the map are labelled sample data.</p>
+</footer>
+
+<nav class="bottomnav" aria-label="Main">
+  <a href="#home" data-nav="home"><span aria-hidden="true">&#9679;</span>Home</a>
+  <a href="#scan" data-nav="scan"><span aria-hidden="true">&#9635;</span>Check</a>
+  <a href="#map" data-nav="map"><span aria-hidden="true">&#8982;</span>Map</a>
+  <a href="#report" data-nav="report"><span aria-hidden="true">&#9776;</span>Report</a>
+</nav>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

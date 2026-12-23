@@ -1,0 +1,348 @@
+/*
+ * ClearWell core logic.
+ * Pure functions only: colour matching, calibration, scoring, privacy
+ * rounding and hotspot detection. The same file runs in the browser
+ * (window.ClearWellCore) and in Node for the test suite.
+ *
+ * Safety boundary, by design: this is a screening aid for visible strip
+ * indicators. It never declares water safe. It cannot detect bacteria,
+ * viruses, lead or most chemicals.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.ClearWellCore = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var LIMIT_TEXT =
+    "Screening only. A strip cannot detect bacteria, viruses, lead or many chemicals, so this result is never proof that water is safe. Repeated warnings need a certified lab test.";
+
+  /* Reference colour scales for a common two pad strip.
+     Values are the printed chart stops; colours are the pad colour a
+     camera sees in neutral light. Matching interpolates between stops. */
+  var PH_SCALE = [
+    { value: 5.0, rgb: [228, 102, 40] },
+    { value: 5.5, rgb: [232, 140, 44] },
+    { value: 6.0, rgb: [230, 178, 52] },
+    { value: 6.5, rgb: [196, 198, 66] },
+    { value: 7.0, rgb: [128, 186, 92] },
+    { value: 7.5, rgb: [64, 166, 112] },
+    { value: 8.0, rgb: [44, 144, 140] },
+    { value: 8.5, rgb: [48, 114, 166] },
+    { value: 9.0, rgb: [66, 88, 170] }
+  ];
+
+  /* Free chlorine, mg/L. Pale at zero, deepening yellow to brown. */
+  var CHLORINE_SCALE = [
+    { value: 0.0, rgb: [242, 240, 224] },
+    { value: 0.5, rgb: [234, 222, 172] },
+    { value: 1.0, rgb: [232, 198, 112] },
+    { value: 2.0, rgb: [224, 166, 68] },
+    { value: 3.0, rgb: [212, 130, 50] },
+    { value: 5.0, rgb: [198, 94, 42] },
+    { value: 10.0, rgb: [170, 62, 46] }
+  ];
+
+  var SCALES = { ph: PH_SCALE, chlorine: CHLORINE_SCALE };
+
+  /* Where things sit inside the capture frame, as fractions of width and
+     height. The scan overlay draws exactly these regions, and uploaded
+     photos are sampled from exactly these regions, so what the user
+     aligns is what the code reads. */
+  var REGIONS = {
+    white:    { x: 0.70, y: 0.10, w: 0.20, h: 0.13 },
+    black:    { x: 0.70, y: 0.27, w: 0.20, h: 0.13 },
+    ph:       { x: 0.30, y: 0.34, w: 0.22, h: 0.13 },
+    chlorine: { x: 0.30, y: 0.56, w: 0.22, h: 0.13 }
+  };
+
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
+  /* Redmean colour distance: cheap and much closer to human perception
+     than plain RGB euclidean, which matters for yellow green pads. */
+  function colourDistance(a, b) {
+    var rm = (a[0] + b[0]) / 2;
+    var dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+    return Math.sqrt(
+      (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db
+    );
+  }
+
+  /* Colour for any value on a scale, interpolated between chart stops.
+     Used to draw sample strips and by tests to build known inputs. */
+  function colourForValue(scale, value) {
+    if (value <= scale[0].value) return scale[0].rgb.slice();
+    var last = scale[scale.length - 1];
+    if (value >= last.value) return last.rgb.slice();
+    for (var i = 0; i < scale.length - 1; i++) {
+      var a = scale[i], b = scale[i + 1];
+      if (value >= a.value && value <= b.value) {
+        var t = (value - a.value) / (b.value - a.value);
+        return [0, 1, 2].map(function (c) {
+          return Math.round(a.rgb[c] + (b.rgb[c] - a.rgb[c]) * t);
+        });
+      }
+    }
+    return last.rgb.slice();
+  }
+
+  /*
+   * Match an observed pad colour to a scale.
+   * Returns the interpolated value, the distance to the nearest chart
+   * stop, and a 0 to 1 confidence. Confidence falls when the colour is
+   * far from every stop (wrong pad, shadow, blur) and when two stops
+   * are almost equally close (genuinely ambiguous).
+   */
+  function matchColour(scale, rgb) {
+    var ranked = scale
+      .map(function (stop) {
+        return { value: stop.value, rgb: stop.rgb, d: colourDistance(rgb, stop.rgb) };
+      })
+      .sort(function (a, b) { return a.d - b.d; });
+    var best = ranked[0], second = ranked[1];
+
+    /* Interpolate along the segment towards the neighbouring stop so a
+       pad between two chart colours reads between their values. */
+    var value = best.value;
+    var idx = scale.findIndex(function (s) { return s.value === best.value; });
+    var neighbour = null;
+    if (idx > 0 && colourDistance(rgb, scale[idx - 1].rgb) <=
+        (idx < scale.length - 1 ? colourDistance(rgb, scale[idx + 1].rgb) : Infinity)) {
+      neighbour = scale[idx - 1];
+    } else if (idx < scale.length - 1) {
+      neighbour = scale[idx + 1];
+    }
+    if (neighbour) {
+      var axis = [0, 1, 2].map(function (c) { return neighbour.rgb[c] - best.rgb[c]; });
+      var axisSq = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2];
+      if (axisSq > 0) {
+        /* Project the observed colour onto the best to neighbour axis. */
+        var rel = [0, 1, 2].map(function (c) { return rgb[c] - best.rgb[c]; });
+        var t = (rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2]) / axisSq;
+        t = clamp(t, 0, 1);
+        value = best.value + (neighbour.value - best.value) * t;
+      }
+    }
+
+    var distanceScore = clamp(1 - best.d / 130, 0, 1);
+    var margin = second.d > 0 ? clamp((second.d - best.d) / second.d, 0, 1) : 0;
+    var confidence = clamp(0.72 * distanceScore + 0.28 * Math.min(1, margin * 2.2), 0, 1);
+
+    return {
+      value: Math.round(value * 100) / 100,
+      nearestStop: best.value,
+      distance: Math.round(best.d * 10) / 10,
+      confidence: Math.round(confidence * 1000) / 1000
+    };
+  }
+
+  /*
+   * Lighting correction from the calibration card.
+   * The white square should read near 245 and the black square near 35.
+   * Per channel gain from the white square removes most colour cast from
+   * warm indoor light or shade. Gains are clamped so a bad card position
+   * cannot invent colours. Returns corrected colour plus card quality.
+   */
+  function calibrate(observedWhite, observedBlack) {
+    var targetWhite = 245, targetBlack = 35;
+    var gains = [0, 1, 2].map(function (c) {
+      if (!observedWhite || observedWhite[c] < 25) return 1;
+      return clamp(targetWhite / observedWhite[c], 0.62, 1.7);
+    });
+    var whiteMean = observedWhite
+      ? (observedWhite[0] + observedWhite[1] + observedWhite[2]) / 3 : 0;
+    var blackMean = observedBlack
+      ? (observedBlack[0] + observedBlack[1] + observedBlack[2]) / 3 : 255;
+    var contrast = whiteMean - blackMean;
+
+    /* Quality: 1 when the card is bright with strong contrast, falling
+       towards 0 in dim light or when the card is not in frame. */
+    var brightnessScore = clamp((whiteMean - 55) / 150, 0, 1);
+    var contrastScore = clamp((contrast - 40) / 150, 0, 1);
+    var quality = Math.round((0.55 * brightnessScore + 0.45 * contrastScore) * 1000) / 1000;
+
+    return {
+      gains: gains,
+      quality: quality,
+      whiteMean: Math.round(whiteMean),
+      blackMean: Math.round(blackMean),
+      tooDark: whiteMean < 80,
+      apply: function (rgb) {
+        return [0, 1, 2].map(function (c) {
+          return clamp(Math.round(rgb[c] * gains[c]), 0, 255);
+        });
+      },
+      targetBlack: targetBlack
+    };
+  }
+
+  var CONFIDENCE_FLOOR = 0.55;
+
+  /*
+   * Turn readings into one status and one next action.
+   * severity: good | caution | poor | unclear
+   * statusLabel is one of the three plain language states. A clear but
+   * poor reading still says treat and retest, with a do not drink yet
+   * action. "Do not rely on this result" is reserved for scans the app
+   * cannot read well enough to judge.
+   */
+  function evaluate(input) {
+    var ph = input.ph, chlorine = input.chlorine, confidence = input.confidence;
+
+    if (confidence < CONFIDENCE_FLOOR) {
+      return {
+        severity: "unclear",
+        statusLabel: "Do not rely on this result",
+        reason: "The photo is too dark, blurred or uneven for the pads to be read with confidence.",
+        action: "Retake the photo in bright, even light with the strip flat beside the calibration card.",
+        retest: "Retake now, before deciding anything from this strip.",
+        limit: LIMIT_TEXT
+      };
+    }
+
+    var reasons = [];
+    var serious = false, caution = false;
+
+    if (ph < 5.5) { serious = true; reasons.push("pH is well below the usual strip range, which can mean acidic water that damages pipes and tastes sharp"); }
+    else if (ph < 6.5) { caution = true; reasons.push("pH is below the usual 6.5 to 8.5 strip range"); }
+    else if (ph > 9.0) { serious = true; reasons.push("pH is well above the usual strip range"); }
+    else if (ph > 8.5) { caution = true; reasons.push("pH is above the usual 6.5 to 8.5 strip range"); }
+
+    if (chlorine > 5) { serious = true; reasons.push("chlorine is far above a normal treated water level"); }
+    else if (chlorine > 1.5) { caution = true; reasons.push("chlorine is higher than a normal treated water level"); }
+    else if (chlorine < 0.2) { caution = true; reasons.push("no chlorine residual was detected, so treated water may have lost its protection"); }
+
+    if (serious) {
+      return {
+        severity: "poor",
+        statusLabel: "Treat and retest",
+        reason: capitalise(reasons.join(", and ")) + ".",
+        action: "Do not drink this water yet. Use a treated source if you can, then retest with a fresh strip. If it reads the same, arrange a certified lab test.",
+        retest: "Retest today with a fresh strip, and book a lab test if the reading repeats.",
+        limit: LIMIT_TEXT
+      };
+    }
+    if (caution) {
+      return {
+        severity: "caution",
+        statusLabel: "Treat and retest",
+        reason: capitalise(reasons.join(", and ")) + ".",
+        action: "Boil or filter the water before drinking where you can, then retest with a fresh strip.",
+        retest: "Retest after treatment, and again within 24 hours.",
+        limit: LIMIT_TEXT
+      };
+    }
+    return {
+      severity: "good",
+      statusLabel: "Looks within strip range",
+      reason: "pH and chlorine both sit inside the range these strips are made to screen.",
+      action: "Keep your normal safe storage and handling. Check again after heavy rain, repairs, or any change in taste or colour.",
+      retest: "Routine retest in one week, sooner after rain or repairs.",
+      limit: LIMIT_TEXT
+    };
+  }
+
+  function capitalise(s) {
+    /* Keep "pH" as "pH" at the start of a sentence. */
+    if (s.indexOf("pH ") === 0) return s;
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  /*
+   * Full reading from sampled region colours.
+   * samples: { white, black, ph, chlorine, variance } where each colour
+   * is [r,g,b] and variance is the mean per channel standard deviation
+   * inside the pad regions. High variance means blur, shadow edges or
+   * the strip is not where the overlay says it is.
+   */
+  function readStrip(samples) {
+    var cal = calibrate(samples.white, samples.black);
+    var phRgb = cal.apply(samples.ph);
+    var clRgb = cal.apply(samples.chlorine);
+    var phMatch = matchColour(PH_SCALE, phRgb);
+    var clMatch = matchColour(CHLORINE_SCALE, clRgb);
+
+    var variance = typeof samples.variance === "number" ? samples.variance : 8;
+    var steadiness = clamp(1 - Math.max(0, variance - 10) / 55, 0.25, 1);
+
+    var confidence = clamp(
+      (0.42 * phMatch.confidence + 0.33 * clMatch.confidence + 0.25 * cal.quality) *
+        steadiness,
+      0, 1
+    );
+    confidence = Math.round(confidence * 1000) / 1000;
+
+    var verdict = evaluate({
+      ph: phMatch.value, chlorine: clMatch.value, confidence: confidence
+    });
+
+    return {
+      ph: Math.round(phMatch.value * 10) / 10,
+      chlorine: Math.round(clMatch.value * 10) / 10,
+      confidence: confidence,
+      calibrationQuality: cal.quality,
+      tooDark: cal.tooDark,
+      padColours: { ph: phRgb, chlorine: clRgb },
+      matchDistance: { ph: phMatch.distance, chlorine: clMatch.distance },
+      verdict: verdict
+    };
+  }
+
+  /*
+   * Privacy rounding. Exact home coordinates are never stored. Two
+   * decimal places is roughly a 1.1 km square, and the app prefers a
+   * plain area label over coordinates at all.
+   */
+  function roundLocation(lat, lng) {
+    if (typeof lat !== "number" || typeof lng !== "number" ||
+        !isFinite(lat) || !isFinite(lng)) return null;
+    return {
+      lat: Math.round(lat * 100) / 100,
+      lng: Math.round(lng * 100) / 100,
+      precision: "area only, about 1 km"
+    };
+  }
+
+  function normaliseArea(label) {
+    return String(label || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  /*
+   * A hotspot is repeated trouble in one area, not one bad strip.
+   * Three or more caution or poor checks, or two poor checks, in the
+   * same area label raises the warning.
+   */
+  function findHotspots(checks) {
+    var byArea = {};
+    (checks || []).forEach(function (check) {
+      var key = normaliseArea(check.area);
+      if (!key) return;
+      if (!byArea[key]) byArea[key] = { area: check.area, total: 0, caution: 0, poor: 0 };
+      byArea[key].total++;
+      if (check.severity === "caution") byArea[key].caution++;
+      if (check.severity === "poor") byArea[key].poor++;
+    });
+    return Object.keys(byArea)
+      .map(function (k) { return byArea[k]; })
+      .filter(function (a) { return a.poor >= 2 || a.caution + a.poor >= 3; })
+      .sort(function (a, b) { return (b.poor - a.poor) || (b.caution - a.caution); });
+  }
+
+  return {
+    LIMIT_TEXT: LIMIT_TEXT,
+    PH_SCALE: PH_SCALE,
+    CHLORINE_SCALE: CHLORINE_SCALE,
+    SCALES: SCALES,
+    REGIONS: REGIONS,
+    CONFIDENCE_FLOOR: CONFIDENCE_FLOOR,
+    colourDistance: colourDistance,
+    colourForValue: colourForValue,
+    matchColour: matchColour,
+    calibrate: calibrate,
+    evaluate: evaluate,
+    readStrip: readStrip,
+    roundLocation: roundLocation,
+    normaliseArea: normaliseArea,
+    findHotspots: findHotspots
+  };
+});

@@ -1,0 +1,695 @@
+(function () {
+  "use strict";
+  var core = window.ClearWellCore;
+  var $ = function (sel) { return document.querySelector(sel); };
+
+  /* ---------- Sample strips ----------
+     Known pad values drawn onto the canvas, then read back through the
+     same sampling pipeline as an uploaded photo. Nothing is faked at
+     the result stage: if the sampling broke, the samples would too. */
+  var SAMPLES = [
+    {
+      id: "good", name: "Borehole, morning check",
+      note: "Expected: within strip range",
+      ph: 7.2, chlorine: 0.5, tint: [1, 0.99, 0.96], varianceBoost: 0
+    },
+    {
+      id: "caution", name: "Well after rain",
+      note: "Expected: treat and retest",
+      ph: 6.1, chlorine: 0.1, tint: [1, 0.9, 0.74], varianceBoost: 0
+    },
+    {
+      id: "poor", name: "Old compound well",
+      note: "Expected: poor reading, do not drink yet",
+      ph: 5.3, chlorine: 0.0, tint: [0.88, 0.9, 0.94], varianceBoost: 0
+    },
+    {
+      id: "unclear", name: "Dark, blurred photo",
+      note: "Expected: refused, retake asked",
+      ph: 7.0, chlorine: 0.5, tint: [0.34, 0.33, 0.32], muddy: true, varianceBoost: 30
+    }
+  ];
+
+  /* ---------- Seeded community checks (labelled sample data) ---------- */
+  function daysAgo(n) {
+    var d = new Date(); d.setDate(d.getDate() - n);
+    return d.toISOString();
+  }
+  var SEEDED = [
+    { id: "s1", area: "School gate area", source: "Borehole", severity: "poor",    ph: 5.4, chlorine: 0.0, date: daysAgo(1), x: 565, y: 150, sample: true },
+    { id: "s2", area: "School gate area", source: "Borehole", severity: "caution", ph: 6.2, chlorine: 0.1, date: daysAgo(3), x: 600, y: 185, sample: true },
+    { id: "s3", area: "School gate area", source: "Well",     severity: "caution", ph: 6.0, chlorine: 0.0, date: daysAgo(5), x: 532, y: 188, sample: true },
+    { id: "s4", area: "Market row",       source: "Borehole", severity: "good",    ph: 7.3, chlorine: 0.5, date: daysAgo(1), x: 240, y: 300, sample: true },
+    { id: "s5", area: "Clinic street",    source: "Treated tap", severity: "good", ph: 7.1, chlorine: 0.6, date: daysAgo(2), x: 395, y: 415, sample: true },
+    { id: "s6", area: "Compound B",       source: "Well",     severity: "caution", ph: 6.3, chlorine: 0.1, date: daysAgo(4), x: 150, y: 140, sample: true },
+    { id: "s7", area: "Riverside borehole", source: "Borehole", severity: "good",  ph: 7.4, chlorine: 0.4, date: daysAgo(2), x: 680, y: 400, sample: true }
+  ];
+
+  var STORAGE_KEY = "clearwell.checks.v1";
+  var state = {
+    selectedSample: null,
+    uploadedName: null,
+    hasImage: false,
+    lastResult: null,
+    retested: false
+  };
+
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function storeSaved(list) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ }
+  }
+  function allChecks() { return loadSaved().concat(SEEDED); }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function rgbCss(rgb) { return "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")"; }
+  function tinted(rgb, tint) {
+    return rgb.map(function (c, i) { return Math.min(255, Math.round(c * tint[i])); });
+  }
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) +
+      ", " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  function severityWord(sev) {
+    return { good: "Within strip range", caution: "Treat and retest",
+             poor: "Poor reading", unclear: "Unclear photo" }[sev] || sev;
+  }
+  function severityDot(sev) {
+    return sev === "good" ? "dot-good" : sev === "poor" ? "dot-red" : "dot-amber";
+  }
+
+  /* ---------- Routing ---------- */
+  var SCREENS = ["home", "scan", "result", "map", "report"];
+  function route() {
+    var name = (location.hash || "#home").replace("#", "");
+    if (SCREENS.indexOf(name) === -1) name = "home";
+    if (name === "result" && !state.lastResult) name = "scan";
+    SCREENS.forEach(function (s) {
+      $("#screen-" + s).hidden = s !== name;
+    });
+    document.querySelectorAll("[data-nav]").forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("data-nav") === name ||
+        (name === "result" && a.getAttribute("data-nav") === "scan"));
+    });
+    if (name === "map") renderMap();
+    if (name === "report") renderReport();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+  window.addEventListener("hashchange", route);
+
+  document.querySelectorAll("[data-action='samples']").forEach(function (el) {
+    el.addEventListener("click", function () {
+      setTimeout(function () {
+        var first = document.querySelector(".sample-card");
+        if (first) first.focus({ preventScroll: false });
+      }, 60);
+    });
+  });
+
+  /* ---------- Droplet tilt (subtle, pointer only) ---------- */
+  var stage = $("#droplet-stage");
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (stage && !reduceMotion && window.matchMedia("(pointer: fine)").matches) {
+    stage.addEventListener("pointermove", function (e) {
+      var r = stage.getBoundingClientRect();
+      var dx = (e.clientX - r.left) / r.width - 0.5;
+      var dy = (e.clientY - r.top) / r.height - 0.5;
+      stage.style.transform =
+        "perspective(900px) rotateY(" + (dx * 7).toFixed(2) + "deg) rotateX(" +
+        (-dy * 7).toFixed(2) + "deg)";
+    });
+    stage.addEventListener("pointerleave", function () { stage.style.transform = ""; });
+  }
+
+  /* ---------- Scan canvas ---------- */
+  var canvas = $("#scan-canvas");
+  var ctx = canvas.getContext("2d", { willReadFrequently: true });
+  var W = canvas.width, H = canvas.height;
+
+  function buildOverlay() {
+    var labels = { white: "White square", black: "Black square", ph: "pH pad", chlorine: "Chlorine pad" };
+    var overlay = $("#overlay");
+    overlay.innerHTML = "";
+    Object.keys(core.REGIONS).forEach(function (key) {
+      var r = core.REGIONS[key];
+      var div = document.createElement("div");
+      div.className = "region";
+      div.style.left = (r.x * 100) + "%";
+      div.style.top = (r.y * 100) + "%";
+      div.style.width = (r.w * 100) + "%";
+      div.style.height = (r.h * 100) + "%";
+      div.innerHTML = "<span>" + labels[key] + "</span>";
+      overlay.appendChild(div);
+    });
+  }
+  buildOverlay();
+
+  /* Deterministic speckle so sample photos look photographed, not flat,
+     and read the same way every time a judge taps them. */
+  function speckle(seed, count, alpha) {
+    var s = seed;
+    function rnd() { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }
+    for (var i = 0; i < count; i++) {
+      var v = Math.floor(rnd() * 255);
+      ctx.fillStyle = "rgba(" + v + "," + v + "," + v + "," + alpha + ")";
+      ctx.fillRect(rnd() * W, rnd() * H, 2.4, 2.4);
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawSample(sample) {
+    var tint = sample.tint;
+    /* Table surface */
+    var grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, rgbCss(tinted([196, 214, 206], tint)));
+    grad.addColorStop(1, rgbCss(tinted([150, 178, 168], tint)));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    /* Calibration card */
+    ctx.fillStyle = rgbCss(tinted([250, 250, 247], tint));
+    roundRect(W * 0.655, H * 0.055, W * 0.335, H * 0.43, 18);
+    ctx.fill();
+    ctx.fillStyle = rgbCss(tinted([6, 63, 58], tint));
+    ctx.font = "700 21px sans-serif";
+    ctx.fillText("ClearWell card", W * 0.695, H * 0.475);
+
+    var wr = core.REGIONS.white, br = core.REGIONS.black;
+    ctx.fillStyle = rgbCss(tinted([245, 245, 245], tint));
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    roundRect(W * wr.x, H * wr.y, W * wr.w, H * wr.h, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = rgbCss(tinted([35, 35, 35], tint));
+    roundRect(W * br.x, H * br.y, W * br.w, H * br.h, 8); ctx.fill();
+
+    /* Strip body */
+    ctx.save();
+    ctx.shadowColor = "rgba(4,51,46,0.35)";
+    ctx.shadowBlur = 26; ctx.shadowOffsetY = 14;
+    ctx.fillStyle = rgbCss(tinted([255, 253, 244], tint));
+    roundRect(W * 0.255, H * 0.13, W * 0.315, H * 0.75, 16);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = rgbCss(tinted([10, 92, 83], tint));
+    ctx.font = "800 20px sans-serif";
+    ctx.fillText("ClearWell", W * 0.30, H * 0.205);
+    ctx.fillStyle = rgbCss(tinted([90, 110, 104], tint));
+    ctx.font = "600 16px sans-serif";
+    ctx.fillText("Dip. Wait 30s.", W * 0.30, H * 0.79);
+    ctx.fillText("Photograph flat.", W * 0.30, H * 0.825);
+
+    /* Pads, exactly inside the sampled regions */
+    var phRgb = core.colourForValue(core.PH_SCALE, sample.ph);
+    var clRgb = core.colourForValue(core.CHLORINE_SCALE, sample.chlorine);
+    if (sample.muddy) {
+      phRgb = [104, 102, 88]; clRgb = [112, 108, 94];
+    }
+    [["ph", phRgb], ["chlorine", clRgb]].forEach(function (pair) {
+      var r = core.REGIONS[pair[0]];
+      ctx.fillStyle = rgbCss(tinted(pair[1], tint));
+      roundRect(W * r.x, H * r.y, W * r.w, H * r.h, 10);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.16)";
+      ctx.stroke();
+    });
+
+    speckle(sample.id.length * 977 + 13, sample.muddy ? 2600 : 900, sample.muddy ? 0.16 : 0.05);
+    if (sample.muddy) {
+      /* Uneven shadow across the frame, the classic bad photo */
+      var sh = ctx.createLinearGradient(0, 0, W, H * 0.7);
+      sh.addColorStop(0, "rgba(10,14,12,0.42)");
+      sh.addColorStop(0.55, "rgba(10,14,12,0.05)");
+      sh.addColorStop(1, "rgba(10,14,12,0.38)");
+      ctx.fillStyle = sh;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  /* Sample the inner part of a region: mean colour and spread. */
+  function sampleRegion(region) {
+    var insetX = region.w * 0.22, insetY = region.h * 0.22;
+    var x = Math.floor(W * (region.x + insetX));
+    var y = Math.floor(H * (region.y + insetY));
+    var w = Math.max(4, Math.floor(W * (region.w - insetX * 2)));
+    var h = Math.max(4, Math.floor(H * (region.h - insetY * 2)));
+    var data = ctx.getImageData(x, y, w, h).data;
+    var sum = [0, 0, 0], sq = [0, 0, 0], n = 0;
+    for (var i = 0; i < data.length; i += 16) { /* every 4th pixel */
+      for (var c = 0; c < 3; c++) { sum[c] += data[i + c]; sq[c] += data[i + c] * data[i + c]; }
+      n++;
+    }
+    var mean = sum.map(function (v) { return v / n; });
+    var std = mean.map(function (m, c) {
+      return Math.sqrt(Math.max(0, sq[c] / n - m * m));
+    });
+    return {
+      rgb: mean.map(Math.round),
+      std: (std[0] + std[1] + std[2]) / 3
+    };
+  }
+
+  function setProgress(step) {
+    var order = ["calibration", "pads", "confidence"];
+    document.querySelectorAll("#read-progress li").forEach(function (li) {
+      var idx = order.indexOf(li.getAttribute("data-step"));
+      li.classList.toggle("done", step > idx);
+      li.classList.toggle("active", step === idx);
+    });
+  }
+
+  var readBtn = $("#read-btn");
+  function enableRead(sourceLabel) {
+    state.hasImage = true;
+    state.sourceLabel = sourceLabel;
+    $("#frame").classList.add("has-image");
+    readBtn.disabled = false;
+    setProgress(-1);
+  }
+
+  /* Sample cards */
+  var grid = $("#sample-grid");
+  SAMPLES.forEach(function (sample) {
+    var phRgb = sample.muddy ? [104, 102, 88] : core.colourForValue(core.PH_SCALE, sample.ph);
+    var clRgb = sample.muddy ? [112, 108, 94] : core.colourForValue(core.CHLORINE_SCALE, sample.chlorine);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sample-card";
+    btn.setAttribute("aria-label", "Use sample strip: " + sample.name);
+    btn.innerHTML =
+      '<span class="mini-strip" aria-hidden="true">' +
+      '<span style="background:' + rgbCss(tinted(phRgb, sample.tint)) + '"></span>' +
+      '<span style="background:' + rgbCss(tinted(clRgb, sample.tint)) + '"></span></span>' +
+      "<span><strong>" + esc(sample.name) + "</strong><small>" + esc(sample.note) + "</small></span>";
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".sample-card").forEach(function (c) { c.classList.remove("selected"); });
+      btn.classList.add("selected");
+      state.selectedSample = sample;
+      state.uploadedName = null;
+      $("#upload-name").textContent = "";
+      drawSample(sample);
+      enableRead("Sample strip: " + sample.name);
+      $("#scan-hint").textContent = "Sample loaded inside the frame. Tap Read this strip.";
+      $("#frame").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    });
+    grid.appendChild(btn);
+  });
+
+  /* Upload */
+  $("#photo-input").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      /* Cover crop into the frame so region coordinates still mean
+         what the overlay says they mean. */
+      var scale = Math.max(W / img.width, H / img.height);
+      var dw = img.width * scale, dh = img.height * scale;
+      ctx.fillStyle = "#0b2420";
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      URL.revokeObjectURL(url);
+      document.querySelectorAll(".sample-card").forEach(function (c) { c.classList.remove("selected"); });
+      state.selectedSample = null;
+      state.uploadedName = file.name;
+      $("#upload-name").textContent = "Loaded: " + file.name + ". It stays on this device.";
+      enableRead("Uploaded photo: " + file.name);
+      $("#scan-hint").textContent =
+        "Check the pads and card squares sit inside the dashed boxes, then tap Read this strip.";
+    };
+    img.onerror = function () {
+      $("#upload-name").textContent = "That file could not be read as an image. Try a JPG or PNG photo.";
+    };
+    img.src = url;
+  });
+
+  /* Read */
+  readBtn.addEventListener("click", function () {
+    if (!state.hasImage) return;
+    readBtn.disabled = true;
+    readBtn.textContent = "Reading...";
+    var steps = [0, 1, 2];
+    steps.forEach(function (i) {
+      setTimeout(function () { setProgress(i); }, reduceMotion ? 0 : i * 340);
+    });
+    setTimeout(function () {
+      var white = sampleRegion(core.REGIONS.white);
+      var black = sampleRegion(core.REGIONS.black);
+      var ph = sampleRegion(core.REGIONS.ph);
+      var cl = sampleRegion(core.REGIONS.chlorine);
+      var variance = (ph.std + cl.std) / 2 +
+        (state.selectedSample ? state.selectedSample.varianceBoost : 0);
+      var reading = core.readStrip({
+        white: white.rgb, black: black.rgb,
+        ph: ph.rgb, chlorine: cl.rgb, variance: variance
+      });
+      state.lastResult = {
+        reading: reading,
+        sourceLabel: state.sourceLabel || "Strip photo",
+        date: new Date().toISOString(),
+        savedId: null
+      };
+      state.retested = false;
+      setProgress(3);
+      readBtn.disabled = false;
+      readBtn.textContent = "Read this strip";
+      renderResult();
+      location.hash = "#result";
+    }, reduceMotion ? 30 : 1080);
+  });
+
+  /* ---------- Result ---------- */
+  function scaleGradient(scale) {
+    var stops = scale.map(function (s, i) {
+      return rgbCss(s.rgb) + " " + Math.round((i / (scale.length - 1)) * 100) + "%";
+    });
+    return "linear-gradient(90deg," + stops.join(",") + ")";
+  }
+  function scalePosition(scale, value) {
+    var min = scale[0].value, max = scale[scale.length - 1].value;
+    return Math.min(98, Math.max(2, ((value - min) / (max - min)) * 100));
+  }
+  function phNote(ph) {
+    if (ph < 6.5) return "Below the usual 6.5 to 8.5 strip range.";
+    if (ph > 8.5) return "Above the usual 6.5 to 8.5 strip range.";
+    return "Inside the usual 6.5 to 8.5 strip range.";
+  }
+  function chlorineNote(cl) {
+    if (cl < 0.2) return "No residual detected. Treated water may have lost its protection.";
+    if (cl > 1.5) return "Higher than a normal treated water level.";
+    return "In the range expected for treated water.";
+  }
+
+  function renderResult() {
+    var r = state.lastResult;
+    if (!r) return;
+    var reading = r.reading, v = reading.verdict;
+    var confPct = Math.round(reading.confidence * 100);
+    var unclear = v.severity === "unclear";
+
+    var saveBlock = unclear
+      ? '<div class="save-card"><h2>Why no result?</h2>' +
+        "<p>ClearWell would rather ask for a better photo than guess about drinking water. " +
+        "Move to bright, even light, keep the strip flat, fill the frame, and make sure the white and black squares are inside their boxes.</p>" +
+        '<div class="result-actions"><a class="btn btn-primary" href="#scan">Retake the photo</a>' +
+        '<a class="btn btn-ghost" href="#map">View community map</a></div></div>'
+      : '<div class="save-card"><h2>Add this check to the community map</h2>' +
+        "<p>Use an area label only, like a school gate or street name. No exact home pin is stored. " +
+        "Your check is saved on this device for the demo and appears on the map straight away.</p>" +
+        '<form class="save-form" id="save-form">' +
+        '<div class="field"><label for="area-input">Area label</label>' +
+        '<input id="area-input" name="area" type="text" placeholder="e.g. School gate area" maxlength="48" required>' +
+        "<small>Area only. Never your exact address.</small></div>" +
+        '<div class="field"><label for="source-input">Water source</label>' +
+        '<select id="source-input" name="source">' +
+        "<option>Borehole</option><option>Well</option><option>Treated tap</option>" +
+        "<option>Rainwater tank</option><option>Other</option></select></div>" +
+        '<button class="btn btn-primary" type="submit" id="save-btn">Save to map</button>' +
+        "</form>" +
+        '<p class="saved-note" id="saved-note" aria-live="polite"></p></div>';
+
+    $("#result-root").innerHTML =
+      '<div class="result-banner sev-' + v.severity + '">' +
+        '<p class="result-kicker">Screening result</p>' +
+        '<h1 id="result-title">' + esc(v.statusLabel) + "</h1>" +
+        '<p class="result-reason">' + esc(v.reason) + "</p>" +
+        '<p class="result-source">' + esc(r.sourceLabel) + " &middot; " + fmtDate(r.date) + "</p>" +
+      "</div>" +
+
+      '<div class="reading-grid">' +
+        '<article class="reading-card"><h2>pH pad</h2>' +
+          '<p class="reading-value">' + (unclear ? "?" : reading.ph.toFixed(1)) + "</p>" +
+          '<p class="reading-note">' + (unclear ? "Not read. The photo was not clear enough." : phNote(reading.ph)) + "</p>" +
+          '<div class="swatch-row"><span class="swatch" style="background:' + rgbCss(reading.padColours.ph) + '"></span>' +
+          '<span class="scale-track" style="background:' + scaleGradient(core.PH_SCALE) + '">' +
+          '<span class="scale-marker" style="left:' + scalePosition(core.PH_SCALE, reading.ph) + '%"></span></span></div>' +
+        "</article>" +
+        '<article class="reading-card"><h2>Free chlorine</h2>' +
+          '<p class="reading-value">' + (unclear ? "?" : reading.chlorine.toFixed(1)) +
+          (unclear ? "" : " <small>mg/L</small>") + "</p>" +
+          '<p class="reading-note">' + (unclear ? "Not read. The photo was not clear enough." : chlorineNote(reading.chlorine)) + "</p>" +
+          '<div class="swatch-row"><span class="swatch" style="background:' + rgbCss(reading.padColours.chlorine) + '"></span>' +
+          '<span class="scale-track" style="background:' + scaleGradient(core.CHLORINE_SCALE) + '">' +
+          '<span class="scale-marker" style="left:' + scalePosition(core.CHLORINE_SCALE, reading.chlorine) + '%"></span></span></div>' +
+        "</article>" +
+        '<article class="reading-card"><h2>Photo confidence</h2>' +
+          '<p class="reading-value">' + confPct + "<small>%</small></p>" +
+          '<p class="reading-note">' +
+            (unclear
+              ? "Below the 55% floor, so ClearWell refuses to judge this photo."
+              : "Calibration card quality " + Math.round(reading.calibrationQuality * 100) +
+                "%. Colour was corrected for the light before the pads were matched.") +
+          "</p>" +
+          '<div class="meter"><div class="meter-fill' + (unclear ? " low" : "") +
+          '" style="width:' + confPct + '%"></div></div>' +
+        "</article>" +
+      "</div>" +
+
+      '<div class="action-card"><h2>Do this next</h2>' +
+        '<p class="action-text">' + esc(v.action) + "</p>" +
+        '<p class="retest"><strong>Retest:</strong> ' + esc(v.retest) + "</p>" +
+        '<p class="limit">' + esc(v.limit) + "</p>" +
+      "</div>" +
+
+      saveBlock +
+
+      '<div class="result-actions">' +
+        '<a class="btn btn-ghost" href="#report">View shareable report</a>' +
+        '<a class="btn btn-ghost" href="#scan">Check another strip</a>' +
+        '<a class="btn btn-ghost" href="#map">Community map</a>' +
+      "</div>";
+
+    var form = $("#save-form");
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (r.savedId) return;
+        var area = $("#area-input").value.trim();
+        if (!area) return;
+        var check = {
+          id: "u" + Date.now(),
+          area: area,
+          source: $("#source-input").value,
+          severity: v.severity,
+          ph: reading.ph, chlorine: reading.chlorine,
+          date: r.date,
+          sample: false
+        };
+        var saved = loadSaved();
+        saved.unshift(check);
+        storeSaved(saved);
+        r.savedId = check.id;
+        r.area = area;
+        r.sourceType = check.source;
+        $("#save-btn").disabled = true;
+        $("#save-btn").textContent = "Saved";
+        $("#saved-note").innerHTML =
+          "Saved under " + esc(area) + '. <a href="#map">See it on the map</a>.';
+      });
+    }
+  }
+
+  /* ---------- Map ---------- */
+  function renderMap() {
+    var checks = allChecks();
+    var hotspots = core.findHotspots(checks);
+
+    $("#hotspot-root").innerHTML = hotspots.length
+      ? hotspots.map(function (h) {
+          return '<div class="hotspot"><span class="dot dot-red"></span><div>' +
+            "<h2>Hotspot warning: " + esc(h.area) + "</h2>" +
+            "<p>" + (h.caution + h.poor) + " caution or poor checks out of " + h.total +
+            " recent checks in this area. That pattern is worth raising with the school, compound or local authority, and a certified lab test should confirm it.</p>" +
+            "</div></div>";
+        }).join("")
+      : '<div class="hotspot-clear"><strong>No hotspot right now.</strong> ' +
+        "A hotspot appears when poor results repeat in one area, not from a single bad strip.</div>";
+
+    var hotspotAreas = {};
+    hotspots.forEach(function (h) { hotspotAreas[core.normaliseArea(h.area)] = true; });
+
+    /* Abstract area map: streets, a river, a school block. Pins sit at
+       area level positions, never at a home address. */
+    var pins = checks.map(function (c, i) {
+      var pos = pinPosition(c, i);
+      var colour = c.severity === "good" ? "#1d9d6c" : c.severity === "poor" ? "#b42318" : "#e08a00";
+      var ring = hotspotAreas[core.normaliseArea(c.area)]
+        ? '<circle cx="' + pos.x + '" cy="' + pos.y + '" r="21" fill="none" stroke="#b42318" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.75"/>' : "";
+      return ring +
+        '<g><title>' + esc(c.area) + ": " + severityWord(c.severity) +
+        ", pH " + Number(c.ph).toFixed(1) + "</title>" +
+        '<circle cx="' + pos.x + '" cy="' + pos.y + '" r="13" fill="' + colour +
+        '" stroke="#ffffff" stroke-width="3.5"/></g>';
+    }).join("");
+
+    var labels = {};
+    checks.forEach(function (c, i) {
+      var key = core.normaliseArea(c.area);
+      if (!labels[key]) labels[key] = { area: c.area, pos: pinPosition(c, i) };
+    });
+    var labelSvg = Object.keys(labels).map(function (k) {
+      var l = labels[k];
+      return '<text x="' + l.pos.x + '" y="' + (l.pos.y - 26) +
+        '" text-anchor="middle" font-size="16" font-weight="700" fill="#063f3a" ' +
+        'style="paint-order:stroke" stroke="#f4f8f6" stroke-width="4">' + esc(l.area) + "</text>";
+    }).join("");
+
+    $("#map-svg-wrap").innerHTML =
+      '<svg viewBox="0 0 800 560" role="img" aria-label="Area map of recent water checks. ' +
+      checks.length + ' checks shown, ' + hotspots.length + ' hotspot area.">' +
+      '<rect width="800" height="560" fill="#eef6f3"/>' +
+      '<path d="M0 470 C180 420 300 520 470 470 C610 430 700 500 800 455 L800 560 L0 560 Z" fill="#cfe7dd"/>' +
+      '<path d="M0 492 C200 445 330 535 500 488 C640 450 720 515 800 478" fill="none" stroke="#7fb8a6" stroke-width="16" stroke-linecap="round" opacity="0.7"/>' +
+      '<g stroke="#ffffff" stroke-width="26" stroke-linecap="round">' +
+      '<path d="M60 560 L300 0" fill="none"/><path d="M0 250 L800 210" fill="none"/>' +
+      '<path d="M520 560 L640 0" fill="none"/><path d="M0 90 L800 120" fill="none"/></g>' +
+      '<g stroke="#d7e4df" stroke-width="2" stroke-dasharray="12 12">' +
+      '<path d="M60 560 L300 0" fill="none"/><path d="M0 250 L800 210" fill="none"/>' +
+      '<path d="M520 560 L640 0" fill="none"/></g>' +
+      '<g fill="#dcebe4"><rect x="470" y="60" width="150" height="86" rx="12"/>' +
+      '<rect x="90" y="300" width="120" height="80" rx="12"/>' +
+      '<rect x="330" y="330" width="110" height="74" rx="12"/></g>' +
+      '<text x="545" y="108" text-anchor="middle" font-size="15" fill="#4c615c" font-weight="600">School</text>' +
+      '<text x="150" y="345" text-anchor="middle" font-size="15" fill="#4c615c" font-weight="600">Market</text>' +
+      pins + labelSvg +
+      '<text x="24" y="538" font-size="15" fill="#4c615c" font-weight="600">Area level only. No exact home pins.</text>' +
+      "</svg>";
+
+    var sorted = checks.slice().sort(function (a, b) {
+      return new Date(b.date) - new Date(a.date);
+    });
+    $("#checks-list").innerHTML = sorted.map(function (c) {
+      return '<article class="check-item"><span class="dot ' + severityDot(c.severity) + '"></span><div>' +
+        "<strong>" + esc(c.area) +
+        (c.sample ? '<span class="tag tag-sample">Sample data</span>'
+                  : '<span class="tag tag-yours">Your check</span>') + "</strong>" +
+        "<small>" + severityWord(c.severity) + " &middot; pH " + Number(c.ph).toFixed(1) +
+        " &middot; chlorine " + Number(c.chlorine).toFixed(1) + " mg/L</small>" +
+        "<small>" + esc(c.source) + " &middot; " + fmtDate(c.date) + "</small>" +
+        "</div></article>";
+    }).join("");
+  }
+
+  /* Seeded checks carry a fixed area position. A check the user just
+     saved lands near its area if known, else at a stable spot derived
+     from the area name, so it appears on the map immediately. */
+  function pinPosition(check, index) {
+    if (typeof check.x === "number") return { x: check.x, y: check.y };
+    var known = SEEDED.filter(function (s) {
+      return core.normaliseArea(s.area) === core.normaliseArea(check.area);
+    })[0];
+    if (known) return { x: known.x + 34, y: known.y + 30 };
+    var hash = 0, name = core.normaliseArea(check.area);
+    for (var i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) % 997;
+    return { x: 130 + (hash % 540), y: 110 + ((hash * 7) % 300) };
+  }
+
+  $("#clear-saved").addEventListener("click", function () {
+    storeSaved([]);
+    if (state.lastResult) state.lastResult.savedId = null;
+    renderMap();
+  });
+
+  /* ---------- Report ---------- */
+  function reportText(r) {
+    var reading = r.reading, v = reading.verdict;
+    var lines = [
+      "ClearWell water screening report",
+      "Date: " + fmtDate(r.date),
+      "Area: " + (r.area || "Not saved to the map"),
+      "Source: " + (r.sourceType || r.sourceLabel),
+      "Result: " + v.statusLabel,
+      "pH: " + (v.severity === "unclear" ? "not read" : reading.ph.toFixed(1)),
+      "Free chlorine: " + (v.severity === "unclear" ? "not read" : reading.chlorine.toFixed(1) + " mg/L"),
+      "Photo confidence: " + Math.round(reading.confidence * 100) + "%",
+      "Why: " + v.reason,
+      "Next action: " + v.action,
+      "Retest: " + v.retest + " Status: " + (state.retested ? "retested" : "not yet retested") + ".",
+      "Limit: " + v.limit
+    ];
+    return lines.join("\n");
+  }
+
+  function renderReport() {
+    var r = state.lastResult;
+    if (!r) {
+      $("#report-root").innerHTML =
+        '<div class="save-card"><h2>No check yet</h2>' +
+        "<p>Run a sample strip or upload a photo first. The report is built from that result, with its readings, action and limit.</p>" +
+        '<a class="btn btn-primary" href="#scan">Check water</a></div>';
+      return;
+    }
+    var reading = r.reading, v = reading.verdict;
+    var unclear = v.severity === "unclear";
+    $("#report-root").innerHTML =
+      '<article class="report-sheet">' +
+        '<a class="brand" href="#home"><span class="brand-mark" aria-hidden="true"></span><span>ClearWell</span></a>' +
+        '<p class="result-kicker">Water screening report</p>' +
+        '<h2 class="report-status">' + esc(v.statusLabel) + "</h2>" +
+        '<p class="report-meta">' + fmtDate(r.date) + " &middot; " + esc(r.sourceLabel) + "</p>" +
+        '<table class="report-table">' +
+          "<tr><th>Area</th><td>" + esc(r.area || "Not saved to the map") + "</td></tr>" +
+          "<tr><th>Water source</th><td>" + esc(r.sourceType || "Not recorded") + "</td></tr>" +
+          "<tr><th>pH</th><td>" + (unclear ? "Not read, photo unclear" : reading.ph.toFixed(1) + ". " + phNote(reading.ph)) + "</td></tr>" +
+          "<tr><th>Free chlorine</th><td>" + (unclear ? "Not read, photo unclear" : reading.chlorine.toFixed(1) + " mg/L. " + chlorineNote(reading.chlorine)) + "</td></tr>" +
+          "<tr><th>Photo confidence</th><td>" + Math.round(reading.confidence * 100) + "%</td></tr>" +
+          "<tr><th>Why</th><td>" + esc(v.reason) + "</td></tr>" +
+          "<tr><th>Next action</th><td>" + esc(v.action) + "</td></tr>" +
+          "<tr><th>Retest</th><td>" + esc(v.retest) + " Status: <strong id=\"retest-status\">" +
+            (state.retested ? "retested" : "not yet retested") + "</strong>.</td></tr>" +
+        "</table>" +
+        '<p class="report-limit"><strong>Limit.</strong> ' + esc(v.limit) + "</p>" +
+      "</article>" +
+      '<div class="report-actions">' +
+        '<button class="btn btn-primary" id="copy-report" type="button">Copy report text</button>' +
+        '<button class="btn btn-ghost" id="print-report" type="button">Print or save PDF</button>' +
+        '<button class="btn btn-ghost" id="toggle-retest" type="button">' +
+          (state.retested ? "Mark not retested" : "Mark as retested") + "</button>" +
+        '<span class="copy-note" id="copy-note" aria-live="polite"></span>' +
+      "</div>";
+
+    $("#copy-report").addEventListener("click", function () {
+      var text = reportText(r);
+      function done() { $("#copy-note").textContent = "Copied. Paste it into any chat."; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else fallbackCopy(text, done);
+    });
+    $("#print-report").addEventListener("click", function () { window.print(); });
+    $("#toggle-retest").addEventListener("click", function () {
+      state.retested = !state.retested;
+      renderReport();
+    });
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e) { $("#copy-note").textContent = "Copy was blocked by the browser. Use Print or save PDF instead."; }
+    document.body.removeChild(ta);
+  }
+
+  route();
+})();

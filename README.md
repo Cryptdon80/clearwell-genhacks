@@ -1,0 +1,70 @@
+# ClearWell
+
+Families drink from wells they cannot test. ClearWell turns a phone photo of a water test strip into a plain language screening result and a community warning map.
+
+Built for GenHacks, Healthcare and Environmental track. Deadline 26 December 2026, 23:00 WAT.
+
+## The problem
+
+Many households, schools and compounds rely on wells and boreholes with no easy way to check the water. A basic two pad test strip is cheap, but the colour chart is hard to read, phone photos shift colour with the light, and one household result does nothing for the street around it. ClearWell fixes those three gaps: it corrects for lighting before reading the pads, it explains the result as one clear action, and it turns repeated warnings in one area into a visible hotspot.
+
+## Try the demo path
+
+No login, no account, no hardware needed.
+
+1. Open the app and tap **Check water**.
+2. Pick a sample strip. Start with **Old compound well** for the full story, or **Borehole, morning check** for a result within strip range.
+3. Tap **Read this strip**. Watch the calibration, pad reading and confidence steps.
+4. Read the result: one status, the pH and chlorine cards, photo confidence, and one next action.
+5. Save the check under an area label such as `School gate area`, then open the **Community map** to see the hotspot warning.
+6. Open **Report** for a clean summary you can copy into a school or compound chat.
+7. Go back and try **Dark, blurred photo**. ClearWell refuses to judge it and asks for a retake instead of guessing.
+
+You can also upload your own strip photo. Photograph the strip and the calibration card inside the frame outline so the pads and the white and black squares sit in their dashed boxes. The photo is read on the device and never sent anywhere.
+
+## Run it locally
+
+ClearWell is plain HTML, CSS and JavaScript with no build step and no dependencies. Any static file server works.
+
+```bash
+cd genhacks-clearwell
+python3 -m http.server 8765
+```
+
+Then open `http://localhost:8765/`.
+
+Run the tests with Node 18 or newer:
+
+```bash
+npm test
+```
+
+## How it works
+
+- **Guided capture.** The scan frame defines four regions: the white calibration square, the black calibration square, the pH pad and the chlorine pad. The overlay the user aligns to is the exact geometry the code samples.
+- **Calibration first.** The white square sets a per channel gain that removes most of the colour cast from warm indoor light or shade. Gains are clamped so a badly placed card cannot invent colours. Card brightness and contrast feed a calibration quality score.
+- **Colour matching.** Each pad colour is matched against the printed chart scale for pH (5.0 to 9.0) and free chlorine (0 to 10 mg/L) using a redmean colour distance, with interpolation between chart stops so a pad between two colours reads between their values.
+- **Confidence and refusal.** Confidence combines match distance, ambiguity between neighbouring stops, calibration quality and colour steadiness inside the pad. Below 55 percent the app refuses a verdict, shows **Do not rely on this result**, and asks for a retake. A refusal is a feature here: guessing about drinking water would be worse than saying the photo is not good enough.
+- **One action.** Readings become one of three plain language states: **Looks within strip range**, **Treat and retest**, or **Do not rely on this result**. A clear but poor reading says treat and retest with a do not drink yet action. Every result carries the reason, a retest time and the screening limit.
+- **Community map.** Checks are saved under an area label only. There is no exact home pin, and coordinates, where used, are rounded to about a 1 km square. Three or more caution or poor checks, or two poor checks, in one area raise a hotspot warning. Seeded demo checks are labelled sample data inside the app. Checks you save are stored in your browser local storage for the demo.
+- **Sample strips are honest.** The four seeded strips are drawn onto the canvas with known pad values and a lighting tint, then read back through the same sampling and scoring pipeline as an uploaded photo. If the pipeline broke, the samples would break too.
+
+The core logic in `core.js` is pure functions with no DOM access, so the same file runs in the browser and in the Node test suite. Tests cover colour matching at and between chart stops, calibration under warm light and shade, scoring boundaries for pH and chlorine, unclear image refusal, privacy rounding and hotspot rules.
+
+## Honest limits
+
+ClearWell is a screening aid, not a lab and not a diagnosis.
+
+- A strip cannot detect bacteria, viruses, lead or many chemicals. ClearWell never declares water safe, and every result and report says so.
+- Colour reading depends on the strip brand, how long the strip waited, and the photo. The calibration card and confidence score reduce error, they do not remove it.
+- The reference scales in this build are for a common two pad strip. A production version needs field calibration against the exact strips people buy locally, checked against lab results.
+- The map in this demo is seeded sample data plus checks saved on the device. A real deployment needs a shared backend, moderation against fake reports, and a route for hotspots to reach the people responsible for the water point.
+- Repeated warnings should always go to a certified lab test. ClearWell exists to make that decision clearer and earlier, not to replace it.
+
+## What is next
+
+Field testing with real strips at a school or compound, a printable calibration card, offline support for low connectivity areas, more strip types, and a lab referral path for confirmed hotspots.
+
+## Licence
+
+MIT. Use it, fork it, and please keep the safety boundary intact: screening only, never proof that water is safe.
