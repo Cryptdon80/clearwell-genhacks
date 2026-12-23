@@ -176,6 +176,10 @@
     lastResult: null,
     imageCustody: null,
     imageCustodyPromise: null,
+    kinetics: {
+      mode: "not-started", requiredSeconds: 30, startedAt: null,
+      attested: false, photoTiming: null, interval: null
+    },
     retested: false,
     passportArea: "School gate area"
   };
@@ -254,7 +258,14 @@
       download: '<path d="M12 3.5v11M7.8 10.8 12 15l4.2-4.2"/><path d="M4.5 17.5v1.7A1.8 1.8 0 0 0 6.3 21h11.4a1.8 1.8 0 0 0 1.8-1.8v-1.7"/>',
       printer: '<path d="M7 8V3.8h10V8"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 13.5h10V21H7z"/><circle cx="17.2" cy="11" r=".8" fill="currentColor"/>',
       shield: '<path d="M12 3.5 5 6v5.5c0 4.6 3 7.6 7 9 4-1.4 7-4.4 7-9V6l-7-2.5Z"/><path d="m9 11.8 2.1 2.1 4-4.2"/>',
-      target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'
+      target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/>',
+      glare: '<path d="M12 3.2 13.8 9l5.8 1.8-5.8 1.8L12 18.4l-1.8-5.8L4.4 10.8 10.2 9 12 3.2Z"/><path d="M18.8 16.2l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1Z"/>',
+      tilt: '<rect x="4" y="7" width="16" height="10" rx="2" transform="rotate(-8 12 12)"/><path d="M4 20.2h16M17.5 3.8l1.8 1.8M19.3 3.8l-1.8 1.8"/>',
+      focus: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3.2"/>',
+      lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.4"/>',
+      timer: '<path d="M10 2.8h4M12 2.8v3.2"/><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.8v3.7l2.6 1.8"/>',
+      matrix: '<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="2"/><path d="M3.8 9.3h16.4M3.8 14.8h16.4M9.3 3.8v16.4M14.8 3.8v16.4"/>'
     };
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.check) + "</svg>";
   }
@@ -588,6 +599,8 @@
     if (!el || !core.syntheticSpec) return;
     var spec = core.syntheticSpec();
     var protocol = core.physicalStripProtocol();
+    var groundTruth = core.groundTruthProtocol();
+    var kinetics = core.kineticsSpec();
     var pipeline = core.pipelineSpec();
     var gate = core.inputQualitySpec();
     var o = spec.resultsSnapshot.overall;
@@ -643,6 +656,64 @@
       '<p class="spec-alert"><strong>Claim gate.</strong> ' + esc(protocol.claimGate) + '</p>' +
       '</section>' +
 
+
+      '<section class="spec-card ground-truth" aria-labelledby="ground-truth-title">' +
+      '<p class="eyebrow">' + esc(groundTruth.version) + ' &middot; status: ' + esc(groundTruth.status) + '</p>' +
+      '<h2 id="ground-truth-title">Ground truth protocol matrix: planned, not yet run</h2>' +
+      '<p class="spec-alert"><strong>No field accuracy is claimed.</strong> ' + esc(groundTruth.label) + '</p>' +
+      '<p>' + esc(groundTruth.purpose) + '</p>' +
+      '<div class="benchmark-cards" aria-label="Ground truth matrix summary">' +
+      '<article><strong>5 standards</strong><span>known target pairs, lab measured value is the truth, never the target</span></article>' +
+      '<article><strong>3 phones</strong><span>low cost Android, mid range Android, iPhone or second camera system. Exact models recorded before the run, not chosen yet</span></article>' +
+      '<article><strong>2 lighting</strong><span>bright diffuse daylight shade and indoor warm artificial light</span></article>' +
+      '<article><strong>90 planned reads</strong><span>5 x 3 x 2 x 3 fresh strip replicates. Completed reads: none. Status not yet run</span></article></div>' +
+      '<h3>Known standards, targets only</h3><p>' + esc(groundTruth.standardsNote) + '</p>' +
+      '<div class="benchmark-table-wrap"><table class="benchmark-table ground-truth-table">' +
+      '<caption>Ground truth matrix. Every cell is 3 fresh strips. No cell has been run.</caption>' +
+      '<thead><tr><th scope="col">Standard target</th>' +
+      groundTruth.phones.map(function (phone) {
+        return groundTruth.lighting.map(function (light) {
+          return '<th scope="col">' + esc(phone.label.split(",")[0]) + '<br>' +
+            esc(light.label.replace("Lighting ", "L")) + '</th>';
+        }).join("");
+      }).join("") +
+      '<th scope="col">Planned reads</th><th scope="col">Result</th></tr></thead><tbody>' +
+      groundTruth.standards.map(function (std) {
+        return '<tr><th scope="row">' + esc(std.id) + ': pH ' + std.targetPh.toFixed(1) +
+          ', free chlorine ' + std.targetChlorineMgL.toFixed(1) + ' mg/L<br><small>' +
+          esc(std.role) + '</small></th>' +
+          '<td>3 fresh strips</td><td>3 fresh strips</td><td>3 fresh strips</td>' +
+          '<td>3 fresh strips</td><td>3 fresh strips</td><td>3 fresh strips</td>' +
+          '<td>' + groundTruth.matrix.plannedReadsPerStandard + '</td>' +
+          '<td><strong>Not yet run</strong></td></tr>';
+      }).join("") +
+      '</tbody></table></div>' +
+      '<p>' + esc(groundTruth.matrix.cellRule) + '</p>' +
+      '<h3>Phones and lighting</h3>' + specList(
+        groundTruth.phones.map(function (phone) { return phone.label + ". " + phone.record; })
+          .concat(groundTruth.lighting.map(function (light) {
+            return light.label + ". " + light.record;
+          }))) +
+      '<h3>Procedure</h3>' + specList(groundTruth.procedure) +
+      '<h3>Planned analysis, MAE and Bland Altman</h3>' +
+      '<div class="benchmark-table-wrap"><table class="benchmark-table">' +
+      '<caption>Planned analysis. Every metric is planned, not yet computed.</caption>' +
+      '<thead><tr><th scope="col">Metric</th><th scope="col">Definition</th><th scope="col">Reported by</th><th scope="col">Value</th></tr></thead><tbody>' +
+      groundTruth.analysis.map(function (row) {
+        return '<tr><th scope="row">' + esc(row.metric) + '</th><td>' + esc(row.definition) +
+          '</td><td>' + esc(row.reportedBy) + '</td><td><strong>Not yet run</strong></td></tr>';
+      }).join("") +
+      '</tbody></table></div>' +
+      '<h3>Acceptance thresholds</h3><p class="spec-alert"><strong>Not yet set, on purpose.</strong> ' +
+      esc(groundTruth.acceptance.note) + '</p>' +
+      '<h3>Results</h3><p class="spec-alert"><strong>Not yet run.</strong> ' +
+      esc(groundTruth.results.note) + ' Completed reads, MAE, bias, Bland Altman limits, sensitivity, specificity and refusal rate are all empty until the matrix runs.</p>' +
+      '<h3>Safety</h3>' + specList(groundTruth.safety) +
+      '<h3>Reporting fields</h3><p class="spec-fields">' +
+      groundTruth.reportingFields.map(esc).join(", ") + '</p>' +
+      '<p class="spec-alert"><strong>Claim gate.</strong> ' + esc(groundTruth.claimGate) + '</p>' +
+      '</section>' +
+
       '<section class="spec-card" aria-labelledby="pipeline-custody-title">' +
       '<p class="eyebrow">' + esc(pipeline.version) + '</p>' +
       '<h2 id="pipeline-custody-title">Input quality gate, pipeline and image custody</h2>' +
@@ -654,11 +725,15 @@
       specList([
         "Checks: exposure, glare, tilt or shadow gradient, and blur or uneven pads, from the sampled region pixels.",
         gate.tiltNote,
+        gate.guidance,
         gate.result,
         "Underexposed below white anchor mean " + gate.thresholds.underexposedWhiteMeanBelow +
           ". Glare above black anchor mean " + gate.thresholds.glareBlackMeanAbove +
           " or clipped white pixels inside the black anchor."
       ]) +
+      '<h3>Reagent kinetics timer lock ' + esc(kinetics.version) + '</h3>' +
+      specList([kinetics.rule, kinetics.lockRule, kinetics.honesty].concat(
+        kinetics.modes.map(function (mode) { return mode.label + ": " + mode.meaning; }))) +
       '<h3>SHA-256 image custody</h3>' +
       specList([
         "Uploaded photos: SHA-256 of the original file bytes, computed on this device. The image is not uploaded. Only the hash travels in the lab handoff.",
@@ -786,7 +861,7 @@
     state.uploadedName = null;
     drawSample(sample);
     recordSampleCustody();
-    enableRead("Sample strip: " + sample.name);
+    enableRead("Sample strip: " + sample.name, "sample");
     var reading = currentReading();
     state.lastResult = {
       reading: reading,
@@ -1014,7 +1089,8 @@
     return core.readStrip({
       white: regions.white.rgb, black: regions.black.rgb,
       ph: regions.ph.rgb, chlorine: regions.chlorine.rgb,
-      variance: variance, regions: regions
+      variance: variance, regions: regions,
+      kinetics: currentKineticsInput()
     });
   }
 
@@ -1108,18 +1184,52 @@
     var list = $("#quality-checks");
     var badge = $("#quality-gate-badge");
     var note = $("#quality-gate-note");
+    var fixBox = $("#quality-fix");
     if (!panel || !list || !gate) return;
     panel.setAttribute("data-gate-status", gate.status);
     if (badge) badge.textContent = gate.status === "fail" ? "Gate failed. Retake needed"
       : gate.status === "warn" ? "Gate passed with caution" : "Gate passed";
     list.innerHTML = gate.checks.map(function (check) {
+      var steps = (check.status === "fail" || check.status === "warn" ||
+          check.status === "not-measured") && check.fixSteps && check.fixSteps.length
+        ? '<ol class="quality-fix-steps">' + check.fixSteps.map(function (step) {
+            return "<li>" + esc(step) + "</li>";
+          }).join("") + "</ol>"
+        : "";
       return '<li class="quality-check quality-' + esc(check.status) + '">' +
-        "<strong>" + esc(check.label) + ' <span>' + esc(check.status) + "</span></strong>" +
-        "<span>" + esc(check.detail) + "</span></li>";
+        "<strong>" + icon(check.icon || "check") + esc(check.label) +
+        ' <span>' + esc(check.status) + "</span></strong>" +
+        "<span>" + esc(check.detail) + "</span>" +
+        (check.cause && check.status !== "pass"
+          ? '<span class="quality-cause"><b>Why:</b> ' + esc(check.cause) + "</span>" : "") +
+        (check.fixTitle && check.status !== "pass"
+          ? '<span class="quality-fix-title">' + esc(check.fixTitle) + "</span>" : "") +
+        steps +
+        (check.avoid && check.status !== "pass"
+          ? '<span class="quality-avoid">' + esc(check.avoid) + "</span>" : "") +
+        "</li>";
     }).join("");
+    if (fixBox) {
+      if (gate.primaryFailure && gate.actionPlan && gate.actionPlan.length) {
+        fixBox.hidden = false;
+        fixBox.innerHTML =
+          '<p class="quality-fix-head">' + icon(gate.status === "fail" ? "lock" : "check") +
+          "<strong>" + (gate.status === "fail"
+            ? "Do this before retaking: " : "For a cleaner photo: ") +
+          esc(gate.primaryFailure.fixTitle) + "</strong></p>" +
+          '<ol class="quality-fix-steps">' + gate.actionPlan.map(function (step) {
+            return "<li>" + esc(step) + "</li>";
+          }).join("") + "</ol>" +
+          (gate.primaryFailure.avoid
+            ? '<p class="quality-avoid">' + esc(gate.primaryFailure.avoid) + "</p>" : "");
+      } else {
+        fixBox.hidden = true;
+        fixBox.innerHTML = "";
+      }
+    }
     if (note) {
       var custody = state.imageCustody;
-      note.textContent = gate.retake + " " + gate.tiltNote + " " +
+      note.textContent = gate.tiltNote + " " +
         (custody && custody.sha256
           ? "Image SHA-256 " + custody.sha256.slice(0, 16) + "... (" +
             custody.hashedRepresentation + ", hashed on device, image not uploaded). Pipeline " +
@@ -1127,6 +1237,166 @@
           : "Image SHA-256 is being computed on this device. The image is not uploaded.");
     }
   }
+
+  /* ---------- Reagent kinetics timer lock ----------
+     Read stays locked until the bottle wait has elapsed in the app.
+     A photo uploaded inside the ready window is timed. A photo taken
+     outside the app can only be attested, never verified. Sample
+     strips are synthetic and the timer does not apply. */
+  function kineticsElapsed() {
+    return state.kinetics.startedAt
+      ? (Date.now() - state.kinetics.startedAt) / 1000 : null;
+  }
+  function currentKineticsInput() {
+    var k = state.kinetics;
+    if (k.photoTiming === "synthetic-sample") {
+      return { mode: "synthetic-sample", requiredSeconds: k.requiredSeconds };
+    }
+    if (k.photoTiming === "timed") {
+      return { mode: "timed", requiredSeconds: k.requiredSeconds,
+        elapsedSeconds: k.elapsedAtPhoto };
+    }
+    if (k.photoTiming === "attested" || k.photoTiming === "attested-pending") {
+      return { mode: "attested", requiredSeconds: k.requiredSeconds,
+        attested: !!k.attested };
+    }
+    if (k.startedAt) {
+      return { mode: "timed", requiredSeconds: k.requiredSeconds,
+        elapsedSeconds: kineticsElapsed() };
+    }
+    return { mode: "attested", requiredSeconds: k.requiredSeconds, attested: false };
+  }
+  function refreshKineticsUI() {
+    var panel = $("#kinetics");
+    var badge = $("#kinetics-badge");
+    var statusEl = $("#kinetics-status");
+    var bar = $("#kinetics-bar");
+    var attestWrap = $("#kinetics-attest-wrap");
+    var gate = core.kineticsGate(currentKineticsInput());
+    var k = state.kinetics;
+    var displayStatus = gate.status;
+    if (!k.startedAt && !k.photoTiming) displayStatus = "not-started";
+    if (panel) panel.setAttribute("data-kinetics-status", displayStatus);
+    if (badge) {
+      badge.textContent = displayStatus === "not-started" ? "Not started"
+        : gate.status === "locked" ? "Locked, " + gate.remainingSeconds + "s to wait"
+        : gate.status === "ready" ? "Ready to read"
+        : gate.status === "expired" ? "Window passed"
+        : gate.status === "attested-unverified" ? "Attested, not verified"
+        : gate.status === "not-applicable" ? "Sample, timer n/a"
+        : gate.label;
+    }
+    if (bar) {
+      var pct = 0;
+      if (k.photoTiming === "synthetic-sample" || gate.status === "ready" ||
+          gate.status === "attested-unverified") pct = 100;
+      else if (k.startedAt) {
+        pct = Math.min(100, ((kineticsElapsed() || 0) / k.requiredSeconds) * 100);
+      }
+      bar.style.width = pct + "%";
+    }
+    if (statusEl) {
+      var nextStatus = displayStatus === "not-started"
+        ? "For a real strip: dip it, tap start straight away, keep it flat beside the card, then photograph and upload when the timer opens. Sample strips are synthetic, so the timer does not apply to them."
+        : gate.label + " " + gate.instruction;
+      if (statusEl.textContent !== nextStatus) statusEl.textContent = nextStatus;
+    }
+    if (attestWrap) {
+      attestWrap.hidden = !(k.photoTiming === "attested-pending" ||
+        k.photoTiming === "attested");
+    }
+    var btn = $("#read-btn");
+    if (btn && !state.reading) {
+      btn.disabled = !state.hasImage || !gate.canRead;
+      btn.textContent = !state.hasImage
+        ? (gate.status === "locked" && k.startedAt
+            ? "Read locked, wait " + gate.remainingSeconds + "s"
+            : "Read this strip")
+        : gate.canRead ? "Read this strip"
+        : gate.status === "expired" ? "Fresh strip needed"
+        : k.photoTiming === "attested-pending" || k.photoTiming === "attested"
+          ? "Declare photo timing to read"
+          : "Read locked, wait " + gate.remainingSeconds + "s";
+    }
+    return gate;
+  }
+  function stopKineticsInterval() {
+    if (state.kinetics.interval) {
+      clearInterval(state.kinetics.interval);
+      state.kinetics.interval = null;
+    }
+  }
+  function clearFrameForRealStrip() {
+    state.hasImage = false;
+    state.selectedSample = null;
+    document.querySelectorAll(".sample-card").forEach(function (c) {
+      c.classList.remove("selected");
+    });
+    var frame = $("#frame");
+    if (frame) frame.classList.remove("has-image");
+    ctx.fillStyle = "#0b2420";
+    ctx.fillRect(0, 0, W, H);
+    setProgress(-1);
+  }
+  (function wireKinetics() {
+    var waitSelect = $("#kinetics-wait");
+    var startBtn = $("#kinetics-start");
+    var resetBtn = $("#kinetics-reset");
+    var attest = $("#kinetics-attest");
+    if (!waitSelect || !startBtn) return;
+    waitSelect.addEventListener("change", function () {
+      stopKineticsInterval();
+      state.kinetics.requiredSeconds = Number(waitSelect.value) || 30;
+      state.kinetics.startedAt = null;
+      state.kinetics.attested = false;
+      if (attest) attest.checked = false;
+      if (state.kinetics.photoTiming === "timed") {
+        state.kinetics.photoTiming = state.hasImage ? "attested-pending" : null;
+      }
+      refreshKineticsUI();
+    });
+    startBtn.addEventListener("click", function () {
+      if (state.selectedSample) clearFrameForRealStrip();
+      else if (state.hasImage) {
+        /* The photo already loaded predates this dip, so it cannot be
+           the strip now developing. Require a fresh upload. */
+        clearFrameForRealStrip();
+        $("#upload-name").textContent =
+          "Previous photo cleared. Upload the new strip photo when the timer opens.";
+      }
+      state.kinetics.startedAt = Date.now();
+      state.kinetics.photoTiming = null;
+      state.kinetics.elapsedAtPhoto = null;
+      state.kinetics.attested = false;
+      if (attest) attest.checked = false;
+      stopKineticsInterval();
+      state.kinetics.interval = setInterval(function () {
+        var gate = refreshKineticsUI();
+        if (gate.status === "expired") stopKineticsInterval();
+      }, 250);
+      refreshKineticsUI();
+      $("#scan-hint").textContent =
+        "Timer running. Keep the strip flat beside the card. Upload its photo when the timer opens.";
+    });
+    if (resetBtn) resetBtn.addEventListener("click", function () {
+      stopKineticsInterval();
+      state.kinetics.startedAt = null;
+      state.kinetics.elapsedAtPhoto = null;
+      state.kinetics.attested = false;
+      if (attest) attest.checked = false;
+      state.kinetics.photoTiming = state.selectedSample ? "synthetic-sample"
+        : state.hasImage ? "attested-pending" : null;
+      refreshKineticsUI();
+    });
+    if (attest) attest.addEventListener("change", function () {
+      state.kinetics.attested = !!attest.checked;
+      if (state.hasImage && !state.selectedSample) {
+        state.kinetics.photoTiming = "attested";
+      }
+      refreshKineticsUI();
+    });
+    refreshKineticsUI();
+  })();
 
   function updateAnchorPanel() {
     var statusEl = $("#anchor-status");
@@ -1157,14 +1427,41 @@
   }
 
   var readBtn = $("#read-btn");
-  function enableRead(sourceLabel) {
+  function enableRead(sourceLabel, kind) {
     state.hasImage = true;
     state.sourceLabel = sourceLabel;
     $("#frame").classList.add("has-image");
-    readBtn.disabled = false;
+    if (kind === "sample") {
+      stopKineticsInterval();
+      state.kinetics.photoTiming = "synthetic-sample";
+      state.kinetics.attested = false;
+      var attestBox = $("#kinetics-attest");
+      if (attestBox) attestBox.checked = false;
+    } else {
+      var elapsed = kineticsElapsed();
+      var timedGate = state.kinetics.startedAt
+        ? core.kineticsGate({ mode: "timed",
+            requiredSeconds: state.kinetics.requiredSeconds,
+            elapsedSeconds: elapsed })
+        : null;
+      if (timedGate && timedGate.status === "ready") {
+        state.kinetics.photoTiming = "timed";
+        state.kinetics.elapsedAtPhoto = Math.round(elapsed * 10) / 10;
+        stopKineticsInterval();
+      } else {
+        /* Uploaded before the timer opened, after it expired, or with
+           no timer at all. ClearWell cannot verify when this photo was
+           taken, so it can only be attested by the user. */
+        state.kinetics.photoTiming = "attested-pending";
+        state.kinetics.attested = false;
+        var attestBox2 = $("#kinetics-attest");
+        if (attestBox2) attestBox2.checked = false;
+      }
+    }
     setProgress(-1);
     showScanReel();
     updateAnchorPanel();
+    refreshKineticsUI();
   }
 
   /* Sample cards */
@@ -1189,8 +1486,9 @@
       $("#upload-name").textContent = "";
       drawSample(sample);
       recordSampleCustody();
-      enableRead("Sample strip: " + sample.name);
-      $("#scan-hint").textContent = "Sample loaded inside the frame. Tap Read this strip.";
+      enableRead("Sample strip: " + sample.name, "sample");
+      $("#scan-hint").textContent =
+        "Sample loaded inside the frame. Synthetic sample, so the reagent timer does not apply. Tap Read this strip.";
       $("#frame").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
     });
     grid.appendChild(btn);
@@ -1216,9 +1514,10 @@
       state.selectedSample = null;
       state.uploadedName = file.name;
       $("#upload-name").textContent = "Loaded: " + file.name + ". It stays on this device.";
-      enableRead("Uploaded photo: " + file.name);
-      $("#scan-hint").textContent =
-        "Check the pads and card squares sit inside the dashed boxes, then tap Read this strip.";
+      enableRead("Uploaded photo: " + file.name, "upload");
+      $("#scan-hint").textContent = state.kinetics.photoTiming === "timed"
+        ? "Photo uploaded inside the timer window. Check the pads and card squares sit inside the dashed boxes, then tap Read this strip."
+        : "Check the pads and card squares sit inside the dashed boxes. Read stays locked until you declare the photo timing, or dip a fresh strip with the timer.";
     };
     img.onerror = function () {
       $("#upload-name").textContent = "That file could not be read as an image. Try a JPG or PNG photo.";
@@ -1229,6 +1528,13 @@
   /* Read */
   readBtn.addEventListener("click", function () {
     if (!state.hasImage) return;
+    var kineticsGateNow = refreshKineticsUI();
+    if (!kineticsGateNow.canRead) {
+      var panel = $("#kinetics");
+      if (panel) panel.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      return;
+    }
+    state.reading = true;
     readBtn.disabled = true;
     readBtn.textContent = "Reading...";
     animateScanReel();
@@ -1248,8 +1554,8 @@
       };
       state.retested = false;
       setProgress(3);
-      readBtn.disabled = false;
-      readBtn.textContent = "Read this strip";
+      state.reading = false;
+      refreshKineticsUI();
       renderResult();
       location.hash = "#result";
       };
@@ -1408,7 +1714,11 @@
         ? '<p><strong>' + esc(sheet.qualityGate.label) + '</strong> ' +
           sheet.qualityGate.checks.map(function (check) {
             return esc(check.label) + ": " + esc(check.status);
-          }).join(". ") + ". " + esc(sheet.qualityGate.tiltNote) + "</p>"
+          }).join(". ") + ". " + esc(sheet.qualityGate.tiltNote) + "</p>" +
+          (sheet.qualityGate.primaryFailure
+            ? '<p><strong>' + esc(sheet.qualityGate.primaryFailure.fixTitle) + '.</strong> ' +
+              sheet.qualityGate.primaryFailure.fixSteps.map(esc).join(" ") + "</p>"
+            : "")
         : "<p>Input quality gate result was not recorded for this check.</p>") +
       (sheet.imageCustody && sheet.imageCustody.sha256
         ? '<p>Pipeline <strong>' + esc(sheet.pipelineVersion) + '</strong>. Image SHA-256 ' +
@@ -1418,7 +1728,12 @@
           "It does not prove time, place, strip authenticity, or that water is safe.</p>"
         : "<p>Image SHA-256 not recorded for this check. No hash is invented here. Pipeline " +
           esc(sheet.pipelineVersion) + ".</p>") +
-      '<p>Validation: synthetic benchmark only. Physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec page</a>.</p></div>' +
+      (sheet.kinetics
+        ? '<p>Reagent kinetics: <strong>' + esc(sheet.kinetics.label) + '</strong> Mode ' +
+          esc(sheet.kinetics.mode) + ', bottle wait ' + sheet.kinetics.requiredSeconds +
+          ' seconds. ' + esc(sheet.kinetics.honesty) + '</p>'
+        : '<p>Reagent kinetics: timing not recorded for this check. No timing claim is made.</p>') +
+      '<p>Validation: synthetic benchmark only. Ground truth matrix and physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec and ground truth page</a>.</p></div>' +
       '<div class="custody-box"><h3>Chain of custody</h3>' +
       "<p>Screened and handoff prepared are recorded now. Lab receipt and lab result stay pending for the certified lab to complete. The structured JSON carries the same chain with linked event hashes.</p>" +
       '<ol class="custody-list">' + custody + "</ol>" +
@@ -1570,6 +1885,10 @@
         '<p class="action-text">' + esc(v.action) + "</p>" +
         '<p class="retest"><strong>Retest:</strong> ' + esc(v.retest) + "</p>" +
         '<p class="countdown-chip">' + icon("clock") + esc(core.countdownLabel(core.retestDue(v.severity, r.date))) + "</p>" +
+        (reading.kinetics
+          ? '<p class="retest"><strong>Reagent timing:</strong> ' +
+            esc(reading.kinetics.label) + " " + esc(reading.kinetics.instruction) + "</p>"
+          : "") +
         '<p class="limit">' + esc(v.limit) + "</p>" +
       "</div>" +
 

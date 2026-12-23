@@ -183,9 +183,10 @@
      it, so a result can be reproduced or challenged later. Bump the
      stage version when that stage changes behaviour. */
   var PIPELINE_SPEC = {
-    version: "clearwell-pipeline/3.0",
+    version: "clearwell-pipeline/3.1",
     stages: [
-      { id: "input-quality-gate", version: "clearwell-input-quality/1.0" },
+      { id: "reagent-kinetics-timer", version: "clearwell-reagent-kinetics/1.0" },
+      { id: "input-quality-gate", version: "clearwell-input-quality/1.1" },
       { id: "calibration-anchor", version: "clearwell-calibration/1.0" },
       { id: "colour-match", version: "clearwell-colour-match/1.0" },
       { id: "scoring", version: "clearwell-scoring/1.0" },
@@ -205,7 +206,7 @@
      phone was not parallel, the card was bent, or a shadow or glare
      gradient crossed the frame. A failed gate refuses the verdict. */
   var INPUT_QUALITY_SPEC = {
-    version: "clearwell-input-quality/1.0",
+    version: "clearwell-input-quality/1.1",
     checks: ["exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"],
     thresholds: {
       underexposedWhiteMeanBelow: 80,
@@ -226,7 +227,8 @@
       padSpreadWarnAbove: 26
     },
     tiltNote: "Tilt is inferred from uneven anchor brightness only. No corner markers are detected and no tilt angle is claimed.",
-    result: "Fail refuses the verdict and asks for a retake. Warn allows a verdict with confidence capped. Not measured checks are named, never silently passed."
+    guidance: "Every check carries a named cause and ordered fix steps for that exact failure, not one generic retake line. A failed gate surfaces the first failure as the primary fix and keeps the other failures listed.",
+    result: "Fail refuses the verdict and asks for a retake with specific steps per failure. Warn allows a verdict with confidence capped. Not measured checks are named, never silently passed."
   };
   function inputQualitySpec() { return JSON.parse(JSON.stringify(INPUT_QUALITY_SPEC)); }
 
@@ -259,6 +261,24 @@
     return (Number(rgb[0]) + Number(rgb[1]) + Number(rgb[2])) / 3;
   }
 
+  var QUADRANT_LABELS = ["top left", "top right", "bottom left", "bottom right"];
+  function quadrantDetail(region) {
+    if (!region || !Array.isArray(region.quadrants) || region.quadrants.length !== 4 ||
+        region.quadrants.some(function (v) { return typeof v !== "number" || !isFinite(v); })) return null;
+    var values = region.quadrants;
+    var darkest = 0, brightest = 0;
+    values.forEach(function (v, i) {
+      if (v < values[darkest]) darkest = i;
+      if (v > values[brightest]) brightest = i;
+    });
+    return {
+      values: values.slice(),
+      range: Math.round((values[brightest] - values[darkest]) * 10) / 10,
+      darkest: QUADRANT_LABELS[darkest],
+      brightest: QUADRANT_LABELS[brightest]
+    };
+  }
+
   function inputQualityGate(input) {
     var data = input || {};
     var regions = data.regions || data.qualityMetrics || {};
@@ -270,9 +290,18 @@
     var blackMean = Math.round(meanOfRgb(data.black, blackRegion ? meanOfRgb(blackRegion.rgb, 255) : 255));
     var t = INPUT_QUALITY_SPEC.thresholds;
     var checks = [];
-    function add(id, label, status, detail, metric) {
-      checks.push({ id: id, label: label, status: status, detail: detail, metric: metric || null });
+    function add(id, label, status, detail, metric, guidance) {
+      var g = guidance || {};
+      checks.push({
+        id: id, label: label, status: status, detail: detail, metric: metric || null,
+        icon: g.icon || "check",
+        cause: g.cause || "",
+        fixTitle: g.fixTitle || "",
+        fixSteps: Array.isArray(g.fixSteps) ? g.fixSteps.slice() : [],
+        avoid: g.avoid || ""
+      });
     }
+    var freshStripStep = "If the strip has dried past the read window on its bottle, use a fresh strip and restart the wait timer instead of rephotographing the old one.";
 
     /* Exposure: too dark to read, or pads clipped to white or black. */
     var padClipWhite = [phRegion, clRegion].map(function (r) {
@@ -283,28 +312,68 @@
     }).filter(function (v) { return v !== null; });
     var maxPadClipWhite = padClipWhite.length ? Math.max.apply(null, padClipWhite) : null;
     var maxPadClipBlack = padClipBlack.length ? Math.max.apply(null, padClipBlack) : null;
+    var clippedWhitePad = phRegion && qualityFraction(phRegion.clippedWhite) === maxPadClipWhite
+      ? "pH pad" : "free chlorine pad";
+    var clippedBlackPad = phRegion && qualityFraction(phRegion.clippedBlack) === maxPadClipBlack
+      ? "pH pad" : "free chlorine pad";
     if (whiteMean < t.underexposedWhiteMeanBelow) {
       add("exposure", "Exposure", "fail",
         "Underexposed. The white anchor mean is " + whiteMean + ", below " + t.underexposedWhiteMeanBelow + ", so pad colours are too dark to trust.",
-        { whiteMean: whiteMean });
+        { whiteMean: whiteMean, failure: "underexposed" },
+        { icon: "sun", cause: "Too little light reached the calibration card, so every pad colour is shifted dark.",
+          fixTitle: "Fix the light first",
+          fixSteps: [
+            "Move the strip and card into bright open shade or beside a window, with the light falling on them from behind the phone.",
+            "Step so your body and the phone cast no shadow across the card, then line both anchors back inside their boxes.",
+            "Tap the white anchor on screen to focus and expose there if your camera allows it, then retake.",
+            freshStripStep
+          ],
+          avoid: "Do not use the flash pointed straight at the card. It fixes darkness by creating glare, which fails the next check." });
     } else if (maxPadClipWhite !== null && maxPadClipWhite > t.padClippedWhiteFailAbove) {
       add("exposure", "Exposure", "fail",
-        "Overexposed. " + Math.round(maxPadClipWhite * 100) + " percent of a pad is clipped to white, so its colour is lost.",
-        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite });
+        "Overexposed. " + Math.round(maxPadClipWhite * 100) + " percent of the " + clippedWhitePad + " is clipped to white, so its colour is lost.",
+        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, failure: "overexposed", pad: clippedWhitePad },
+        { icon: "sun", cause: "A bright spot or direct sun washed the " + clippedWhitePad + " out to white. The original colour cannot be recovered from this photo.",
+          fixTitle: "Take the bright spot off the pads",
+          fixSteps: [
+            "Move the whole setup out of the direct sun spot into even shade. Keep the strip and card together so their angle to each other does not change.",
+            "Turn the flash off.",
+            "Tap the " + clippedWhitePad + " on screen to expose for the pad if your camera allows it, check no white shine sits on either pad, then retake.",
+            freshStripStep
+          ],
+          avoid: "Do not darken the photo with an editor and re-upload it. Clipped white pixels hold no colour to recover." });
     } else if (maxPadClipBlack !== null && maxPadClipBlack > t.padClippedBlackFailAbove) {
       add("exposure", "Exposure", "fail",
-        "Underexposed pads. " + Math.round(maxPadClipBlack * 100) + " percent of a pad is clipped to black, so its colour is lost.",
-        { whiteMean: whiteMean, padClippedBlack: maxPadClipBlack });
+        "Underexposed pads. " + Math.round(maxPadClipBlack * 100) + " percent of the " + clippedBlackPad + " is clipped to black, so its colour is lost.",
+        { whiteMean: whiteMean, padClippedBlack: maxPadClipBlack, failure: "pads-clipped-black", pad: clippedBlackPad },
+        { icon: "sun", cause: "The " + clippedBlackPad + " fell into shadow or outside the lit area, even though the card itself was bright enough.",
+          fixTitle: "Light the pads, not just the card",
+          fixSteps: [
+            "Check the strip sits fully inside its dashed boxes with nothing covering the " + clippedBlackPad + ".",
+            "Move so the same bright, even light covers the strip and the card, with no shadow edge crossing the pads.",
+            "Retake with the phone parallel and both pads visible.",
+            freshStripStep
+          ],
+          avoid: "Do not brighten the photo with an editor and re-upload it. Clipped black pixels hold no colour to recover." });
     } else if (whiteMean < t.dimWhiteMeanBelow ||
         (maxPadClipWhite !== null && maxPadClipWhite > t.padClippedWhiteWarnAbove) ||
         (maxPadClipBlack !== null && maxPadClipBlack > t.padClippedBlackWarnAbove)) {
       add("exposure", "Exposure", "warn",
         "Exposure is usable with care. White anchor mean " + whiteMean + ". Move to brighter, even light and avoid a bright spot on the pads.",
-        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, padClippedBlack: maxPadClipBlack });
+        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, padClippedBlack: maxPadClipBlack, failure: "dim-or-near-clipping" },
+        { icon: "sun", cause: "The light is near the edge of what the anchor correction can handle, so confidence is capped.",
+          fixTitle: "A brighter retake would read better",
+          fixSteps: [
+            "If you can, retake in brighter open shade with no bright spot on the pads.",
+            "Keep the same light for any retest so the two checks stay comparable."
+          ],
+          avoid: "Do not use direct flash to brighten it. That trades dim light for glare." });
     } else {
       add("exposure", "Exposure", "pass",
         "Exposure is readable. White anchor mean " + whiteMean + " and no pad is heavily clipped.",
-        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, padClippedBlack: maxPadClipBlack });
+        { whiteMean: whiteMean, padClippedWhite: maxPadClipWhite, padClippedBlack: maxPadClipBlack },
+        { icon: "sun", cause: "Enough even light reached the card and pads.",
+          fixTitle: "Keep this light", fixSteps: ["Use the same light and angle for any retest."], avoid: "" });
     }
 
     /* Glare: the black anchor should stay dark. Lift or clipped white
@@ -315,67 +384,158 @@
       add("glare", "Glare", "fail",
         "Glare suspected. The black anchor mean is " + blackMean +
           (blackClipWhite !== null ? " with " + Math.round(blackClipWhite * 100) + " percent clipped white pixels inside it" : "") +
-          ". Tilt the phone slightly away from the light source, use matte card, and retake.",
-        { blackMean: blackMean, blackClippedWhite: blackClipWhite });
+          ". The black square should stay near 35, so reflected light is flattening every colour.",
+        { blackMean: blackMean, blackClippedWhite: blackClipWhite, failure: "glare" },
+        { icon: "glare", cause: "Light is reflecting off the card surface into the camera. A glossy or laminated card, direct sun, or flash does this.",
+          fixTitle: "Move the reflection, keep the phone parallel",
+          fixSteps: [
+            "Turn the flash off and look for the bright shine on the black square.",
+            "Rotate the strip and card together, as one setup, a quarter turn away from the light source, or move the setup so the light comes from the side.",
+            "Use the matte printed card. Replace a glossy or laminated card instead of fighting its reflection.",
+            "Hold the phone parallel again once the shine is gone, check the black square looks truly black, then retake.",
+            freshStripStep
+          ],
+          avoid: "Do not tilt only the phone to dodge the shine. That swaps glare for a tilt gradient. Move the setup or the light instead." });
     } else if (blackMean > t.glareWarnBlackMeanAbove ||
         (blackClipWhite !== null && blackClipWhite > t.blackClippedWhiteWarnAbove)) {
       add("glare", "Glare", "warn",
         "Some glare may be flattening colours. The black anchor mean is " + blackMean + ". Shade the card from direct light if you retake.",
-        { blackMean: blackMean, blackClippedWhite: blackClipWhite });
+        { blackMean: blackMean, blackClippedWhite: blackClipWhite, failure: "mild-glare" },
+        { icon: "glare", cause: "A mild reflection is lifting the black anchor, so confidence is capped.",
+          fixTitle: "Shade the card for a cleaner read",
+          fixSteps: [
+            "Rotate the strip and card together away from the light source, or shade the setup evenly.",
+            "Check the black square looks truly black, then retake if you can."
+          ],
+          avoid: "Do not tilt only the phone. Move the setup or the light." });
     } else {
       add("glare", "Glare", "pass",
         "No strong glare signal. The black anchor stays dark at mean " + blackMean + ".",
-        { blackMean: blackMean, blackClippedWhite: blackClipWhite });
+        { blackMean: blackMean, blackClippedWhite: blackClipWhite },
+        { icon: "glare", cause: "The black anchor stayed dark, so no strong reflection crossed the card.",
+          fixTitle: "Keep this angle to the light", fixSteps: ["Use the same setup for any retest."], avoid: "" });
     }
 
-    /* Tilt or shadow gradient proxy from anchor quadrants. */
+    /* Tilt or shadow gradient proxy from anchor quadrants. The darkest
+       quadrant names where the shadow or falloff sits, so the fix can
+       point at a corner instead of saying retake in general. */
     var whiteRange = quadrantRange(whiteRegion);
     var blackRange = quadrantRange(blackRegion);
+    var whiteQuad = quadrantDetail(whiteRegion);
+    var blackQuad = quadrantDetail(blackRegion);
+    var worstQuad = null, worstQuadName = "";
+    if (whiteQuad && (!blackQuad || whiteQuad.range >= blackQuad.range)) {
+      worstQuad = whiteQuad; worstQuadName = "white anchor";
+    } else if (blackQuad) {
+      worstQuad = blackQuad; worstQuadName = "black anchor";
+    }
     if (whiteRange === null && blackRange === null) {
       add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "not-measured",
         "Not measured for this input. " + INPUT_QUALITY_SPEC.tiltNote +
           " Keep the phone parallel and the strip and card flat in one plane.",
-        { whiteQuadrantRange: null, blackQuadrantRange: null });
+        { whiteQuadrantRange: null, blackQuadrantRange: null, failure: "not-measured" },
+        { icon: "tilt", cause: "This input carried no quadrant brightness data, so tilt and shadow gradient could not be checked here. It is named, not passed silently.",
+          fixTitle: "What to do without this check",
+          fixSteps: [
+            "Hold the phone parallel to the strip and card, both flat in one plane.",
+            "Check no shadow edge crosses the frame before reading."
+          ],
+          avoid: "Do not treat not measured as passed. No tilt angle is claimed either way." });
     } else if ((whiteRange !== null && whiteRange > t.whiteQuadrantRangeFailAbove) ||
         (blackRange !== null && blackRange > t.blackQuadrantRangeFailAbove)) {
+      var corner = worstQuad ? worstQuad.darkest : "one corner";
       add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "fail",
         "Strong brightness gradient across an anchor (white quadrant range " +
           (whiteRange === null ? "not measured" : whiteRange) + ", black quadrant range " +
-          (blackRange === null ? "not measured" : blackRange) +
-          "). The phone may not be parallel, the card may be bent, or shadow or glare crosses the frame. Flatten both, hold the phone parallel, and retake. No tilt angle is claimed.",
-        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange });
+          (blackRange === null ? "not measured" : blackRange) + ")" +
+          (worstQuad ? ". The darkest part is the " + corner + " of the " + worstQuadName +
+            " and the brightest is the " + worstQuad.brightest : "") +
+          ". The phone may not be parallel, the card may be bent, or shadow or glare crosses the frame. No tilt angle is claimed.",
+        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange,
+          darkestQuadrant: worstQuad ? worstQuad.darkest : null,
+          brightestQuadrant: worstQuad ? worstQuad.brightest : null,
+          anchor: worstQuadName || null, failure: "gradient" },
+        { icon: "tilt", cause: "One side of the frame is much darker than the other, darkest at the " + corner + " of the " + (worstQuadName || "anchor") + ". That pattern fits a shadow, a bent card, or a phone that is not parallel.",
+          fixTitle: "Clear the " + corner + " corner first",
+          fixSteps: [
+            "Lift whatever shadows the " + corner + " of the card. Move your hand, body or phone so its shadow falls outside the frame.",
+            "Flatten the strip and card on one surface. Replace a bent or curled card.",
+            "Hold the phone parallel so all four corners of the frame are the same distance from the card, with both anchors inside their boxes.",
+            "Retake and check the white square looks evenly bright corner to corner.",
+            freshStripStep
+          ],
+          avoid: "Do not crop or straighten the photo in an editor and re-upload it. The gradient is in the light, not the framing." });
     } else if ((whiteRange !== null && whiteRange > t.whiteQuadrantRangeWarnAbove) ||
         (blackRange !== null && blackRange > t.blackQuadrantRangeWarnAbove)) {
       add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "warn",
-        "Uneven anchor brightness suggests slight tilt, a bent card, or a soft shadow. Keep the phone parallel and both flat. No tilt angle is claimed.",
-        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange });
+        "Uneven anchor brightness suggests slight tilt, a bent card, or a soft shadow" +
+          (worstQuad ? ", darkest at the " + worstQuad.darkest + " of the " + worstQuadName : "") +
+          ". Keep the phone parallel and both flat. No tilt angle is claimed.",
+        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange,
+          darkestQuadrant: worstQuad ? worstQuad.darkest : null,
+          anchor: worstQuadName || null, failure: "mild-gradient" },
+        { icon: "tilt", cause: "A soft gradient is present, so confidence is capped.",
+          fixTitle: "Flatten and square up for a cleaner read",
+          fixSteps: [
+            "Flatten the strip and card, clear any soft shadow from the " + (worstQuad ? worstQuad.darkest : "dark") + " corner, and hold the phone parallel.",
+            "Retake if you can, and keep the same setup for any retest."
+          ],
+          avoid: "No tilt angle is claimed. This is a brightness proxy only." });
     } else {
       add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "pass",
         "Anchor quadrants are even enough, so no strong tilt or shadow gradient is suspected. This is a brightness proxy, not a measured angle.",
-        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange });
+        { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange },
+        { icon: "tilt", cause: "Anchor brightness is even corner to corner.",
+          fixTitle: "Keep the phone parallel", fixSteps: ["Use the same flat setup for any retest."], avoid: "" });
     }
 
-    /* Blur or uneven pads from spread inside the pad regions. */
-    var spreads = [phRegion, clRegion].map(function (r) {
-      return r && typeof r.std === "number" ? r.std : null;
-    }).filter(function (v) { return v !== null; });
+    /* Blur or uneven pads from spread inside the pad regions. The worse
+       pad is named so the user knows where to tap to focus. */
+    var phStd = phRegion && typeof phRegion.std === "number" ? phRegion.std : null;
+    var clStd = clRegion && typeof clRegion.std === "number" ? clRegion.std : null;
+    var spreads = [phStd, clStd].filter(function (v) { return v !== null; });
     var spread = spreads.length ? Math.max.apply(null, spreads)
       : (typeof data.variance === "number" ? data.variance : null);
+    var worstPad = phStd !== null && (clStd === null || phStd >= clStd) ? "pH pad" : "free chlorine pad";
     if (spread === null) {
       add("blur-or-uneven-pads", "Blur or uneven pads", "not-measured",
-        "Pad spread was not supplied for this input, so blur was not measured here.", null);
+        "Pad spread was not supplied for this input, so blur was not measured here.",
+        { failure: "not-measured" },
+        { icon: "focus", cause: "This input carried no pad spread data, so blur could not be checked here. It is named, not passed silently.",
+          fixTitle: "What to do without this check",
+          fixSteps: ["Tap a pad to focus, hold steady for two seconds, and check the pad edges look sharp before reading."],
+          avoid: "Do not treat not measured as passed." });
     } else if (spread > t.padSpreadFailAbove) {
       add("blur-or-uneven-pads", "Blur or uneven pads", "fail",
-        "Pad colour is very uneven (spread " + Math.round(spread) + "), so blur, a shadow edge, or a misplaced strip is likely. Refocus, fill the frame, and retake.",
-        { padSpread: Math.round(spread * 10) / 10 });
+        "Pad colour is very uneven (spread " + Math.round(spread) + ", worst on the " + worstPad + "), so blur, a shadow edge, or a misplaced strip is likely.",
+        { padSpread: Math.round(spread * 10) / 10, pad: worstPad, failure: "blur-or-uneven" },
+        { icon: "focus", cause: "The " + worstPad + " is not one steady colour. Blur, a shadow edge across the pad, water droplets, or the strip sitting outside its box all do this.",
+          fixTitle: "Refocus on the " + worstPad,
+          fixSteps: [
+            "Wipe the camera lens, then tap the " + worstPad + " on screen to focus there and wait for the focus to settle.",
+            "Check the strip sits inside its dashed boxes so the sampled area is pad, not strip edge or table.",
+            "Hold the phone with both hands, elbows tucked, fill the frame without cropping the card, and hold steady for two seconds before the photo.",
+            "Shake off excess water the way the strip bottle states. Droplets on a pad read as uneven colour.",
+            freshStripStep
+          ],
+          avoid: "Do not sharpen or filter the photo in an editor and re-upload it. The pad colour itself is not steady in this photo." });
     } else if (spread > t.padSpreadWarnAbove) {
       add("blur-or-uneven-pads", "Blur or uneven pads", "warn",
-        "Pad colour is uneven (spread " + Math.round(spread) + "). Blur or shadow may be present.",
-        { padSpread: Math.round(spread * 10) / 10 });
+        "Pad colour is uneven (spread " + Math.round(spread) + ", worst on the " + worstPad + "). Blur or shadow may be present.",
+        { padSpread: Math.round(spread * 10) / 10, pad: worstPad, failure: "mild-blur" },
+        { icon: "focus", cause: "The " + worstPad + " colour is somewhat uneven, so confidence is capped.",
+          fixTitle: "A steadier retake would read better",
+          fixSteps: [
+            "Tap the " + worstPad + " to focus, hold steady for two seconds, and retake if you can.",
+            "Check no shadow edge crosses the pads."
+          ],
+          avoid: "Do not filter the photo to smooth the pad colour." });
     } else {
       add("blur-or-uneven-pads", "Blur or uneven pads", "pass",
         "Pad colour is steady enough (spread " + Math.round(spread) + ").",
-        { padSpread: Math.round(spread * 10) / 10 });
+        { padSpread: Math.round(spread * 10) / 10 },
+        { icon: "focus", cause: "Both pads read as steady colours.",
+          fixTitle: "Keep the same focus and distance", fixSteps: ["Use the same setup for any retest."], avoid: "" });
     }
 
     var fails = checks.filter(function (c) { return c.status === "fail"; });
@@ -383,6 +543,13 @@
     var notMeasured = checks.filter(function (c) { return c.status === "not-measured"; })
       .map(function (c) { return c.id; });
     var status = fails.length ? "fail" : warns.length ? "warn" : "pass";
+    var primary = fails[0] || warns[0] || null;
+    var actionPlan = [];
+    (fails.length ? fails : warns).forEach(function (check) {
+      check.fixSteps.forEach(function (step) {
+        if (actionPlan.indexOf(step) === -1) actionPlan.push(step);
+      });
+    });
     return {
       version: INPUT_QUALITY_SPEC.version,
       status: status,
@@ -394,9 +561,22 @@
       reasons: (fails.length ? fails : warns).map(function (c) { return c.detail; }),
       notMeasured: notMeasured,
       tiltNote: INPUT_QUALITY_SPEC.tiltNote,
+      primaryFailure: primary ? {
+        id: primary.id, label: primary.label, status: primary.status,
+        failure: primary.metric && primary.metric.failure ? primary.metric.failure : null,
+        cause: primary.cause, fixTitle: primary.fixTitle,
+        fixSteps: primary.fixSteps.slice(), avoid: primary.avoid
+      } : null,
+      actionPlan: actionPlan,
       retake: status === "fail"
-        ? "Retake in bright, even light. Keep the strip and card flat in one plane, hold the phone parallel, fill the frame, and keep glare and shadow off both anchors and pads."
-        : "No retake needed for input quality. Keep the same light and angle for any retest."
+        ? "Retake needed. " + primary.fixTitle + ": " + primary.fixSteps.join(" ") +
+          (fails.length > 1
+            ? " Also fix: " + fails.slice(1).map(function (c) { return c.fixTitle.toLowerCase(); }).join("; ") + "."
+            : "")
+        : status === "warn"
+          ? "No retake required, but a cleaner photo would read better. " +
+            primary.fixTitle + ": " + primary.fixSteps.join(" ")
+          : "No retake needed for input quality. Keep the same light and angle for any retest."
     };
   }
 
@@ -991,6 +1171,198 @@
     return JSON.parse(JSON.stringify(PHYSICAL_STRIP_PROTOCOL));
   }
 
+  /* ---------- Reagent kinetics timer lock ----------
+     Strip pads keep developing after the dip. Reading early reads a
+     colour that has not finished forming, and reading late reads a
+     dried pad. The maker stated wait on the strip bottle controls.
+     ClearWell does not invent a universal wait: the default matches
+     the sample strip print only, and the user selects the wait their
+     bottle states. The timer locks the Read button until that wait
+     has elapsed in the app. Honest limit: the timer proves time
+     passed after the user tapped that they dipped. It cannot verify
+     the dip moment, the strip brand or expiry, water temperature, or
+     that an uploaded photo was taken inside the window. An uploaded
+     photo taken outside the app is therefore labelled attested and
+     unverified, never timed. Sample strips are synthetic and the
+     timer does not apply to them. */
+  var KINETICS_SPEC = {
+    version: "clearwell-reagent-kinetics/1.0",
+    name: "Reagent kinetics timer lock",
+    screenedParameters: ["pH", "free chlorine"],
+    defaultWaitSeconds: 30,
+    waitOptionsSeconds: [15, 30, 45, 60, 90, 120],
+    readyWindowSeconds: 60,
+    rule: "Select the wait time printed on your strip bottle. The 30 second default matches the sample strip print only. It is not a universal strip wait, and a different bottle time always wins.",
+    lockRule: "Read stays locked until the selected wait has elapsed in the app. After the wait, read promptly. The app ready window is 60 seconds as a prompt to act. If the bottle states a shorter read window, the bottle wins. Past the window the app locks again and asks for a fresh strip.",
+    modes: [
+      { id: "timed", label: "Timed in app", meaning: "The user tapped dipped, the selected wait elapsed in the app, and the photo was supplied inside the ready window." },
+      { id: "attested", label: "Attested, not verified", meaning: "The photo was taken outside the app and the user declared it was taken at the bottle wait time. ClearWell cannot verify that from the photo." },
+      { id: "synthetic-sample", label: "Synthetic sample, timer not applicable", meaning: "A generated sample strip. No real reagent developed, so no timing claim is made." },
+      { id: "not-recorded", label: "Timing not recorded", meaning: "No kinetics record was supplied, as in the synthetic benchmark. No timing claim is made." }
+    ],
+    honesty: "The timer proves only that time elapsed in the app after the user said they dipped. It cannot verify the dip moment, strip brand, lot, expiry, storage, water temperature, dip technique, or the moment an uploaded photo was taken. Timing is one part of a screening read, never proof that water is safe."
+  };
+  function kineticsSpec() { return JSON.parse(JSON.stringify(KINETICS_SPEC)); }
+
+  function kineticsGate(input) {
+    var data = input || {};
+    var mode = String(data.mode || "not-recorded");
+    var required = Number(data.requiredSeconds);
+    var requiredValid = KINETICS_SPEC.waitOptionsSeconds.indexOf(required) !== -1;
+    if (!requiredValid) required = KINETICS_SPEC.defaultWaitSeconds;
+    var elapsed = typeof data.elapsedSeconds === "number" && isFinite(data.elapsedSeconds)
+      ? Math.max(0, data.elapsedSeconds) : null;
+    var base = {
+      version: KINETICS_SPEC.version,
+      mode: mode,
+      requiredSeconds: required,
+      requiredSecondsFromBottleOptions: requiredValid,
+      elapsedSeconds: elapsed === null ? null : Math.round(elapsed * 10) / 10,
+      readyWindowSeconds: KINETICS_SPEC.readyWindowSeconds,
+      honesty: KINETICS_SPEC.honesty
+    };
+    function finish(status, canRead, remaining, label, instruction) {
+      base.status = status;
+      base.canRead = canRead;
+      base.remainingSeconds = remaining;
+      base.label = label;
+      base.instruction = instruction;
+      return base;
+    }
+    if (mode === "synthetic-sample") {
+      return finish("not-applicable", true, 0,
+        "Synthetic sample. Timer not applicable.",
+        "This sample was generated, not dipped. No reagent timing claim is made. A real strip must wait the time on its bottle.");
+    }
+    if (mode === "attested") {
+      if (data.attested === true) {
+        return finish("attested-unverified", true, 0,
+          "Photo timing attested by you, not verified by ClearWell.",
+          "You declared this photo was taken at the " + required + " second wait on your strip bottle. ClearWell cannot verify that from the photo, so the result and lab sheet carry this label.");
+      }
+      return finish("locked", false, required,
+        "Read locked. Photo timing not declared.",
+        "Either start the timer before dipping a fresh strip, or declare that this photo was taken at the wait time printed on your strip bottle.");
+    }
+    if (mode === "timed") {
+      if (elapsed === null || elapsed < required) {
+        var remaining = Math.ceil(required - (elapsed || 0));
+        return finish("locked", false, remaining,
+          "Read locked. Pads still developing.",
+          "Wait " + remaining + " more second" + (remaining === 1 ? "" : "s") +
+            ". The pads are still developing colour. Reading now would read an unfinished reaction. Keep the strip flat beside the card and photograph it when the timer opens.");
+      }
+      if (elapsed <= required + KINETICS_SPEC.readyWindowSeconds) {
+        return finish("ready", true, 0,
+          "Wait complete. Read now.",
+          "The " + required + " second bottle wait has elapsed in the app. Photograph and read promptly, inside the read window on your bottle.");
+      }
+      return finish("expired", false, 0,
+        "Read window passed. Fresh strip needed.",
+        "This strip waited past the app ready window and may have dried beyond its read window. Do not read it. Dip a fresh strip and restart the timer.");
+    }
+    if (mode === "not-recorded") {
+      return finish("not-recorded", true, 0,
+        "Timing not recorded. No timing claim.",
+        "No kinetics record was supplied for this input. The app flow always records timed, attested, or synthetic sample timing.");
+    }
+    return finish("locked", false, required,
+      "Read locked. Timing mode not recognised.",
+      "Start the timer before dipping a fresh strip, or declare the photo timing for an uploaded photo.");
+  }
+
+  /* ---------- Ground truth protocol matrix (planned, not yet run) ----------
+     The concrete matrix behind the physical strip protocol: known
+     standards prepared and verified by a certified lab, three phones,
+     two lighting conditions, fresh strip replicates in every cell.
+     Status is not yet run. There are no results, no MAE and no
+     Bland Altman numbers until the matrix is actually run and
+     analysed as predeclared. Targets below are targets only. The
+     lab measured value on the day is the truth. */
+  var GROUND_TRUTH_PROTOCOL = {
+    version: "clearwell-ground-truth-protocol/1.0",
+    status: "not-yet-run",
+    fieldAccuracyClaimed: false,
+    label: "Ground truth protocol matrix. Planned and not yet run. No field accuracy is claimed. Screening only, never proof that water is safe.",
+    purpose: "Measure ClearWell pH and free chlorine screening error against known standards verified by a certified lab, across three phones and two lighting conditions, before any field accuracy claim.",
+    screenedParameters: ["pH", "free chlorine"],
+    standards: [
+      { id: "S1", targetPh: 6.0, targetChlorineMgL: 0.0, role: "Below range pH, no chlorine residual" },
+      { id: "S2", targetPh: 6.5, targetChlorineMgL: 0.2, role: "Lower warning thresholds for both pads" },
+      { id: "S3", targetPh: 7.2, targetChlorineMgL: 0.5, role: "Usual treated water range" },
+      { id: "S4", targetPh: 8.5, targetChlorineMgL: 1.5, role: "Upper warning thresholds for both pads" },
+      { id: "S5", targetPh: 8.8, targetChlorineMgL: 3.0, role: "Above range pH, high free chlorine" }
+    ],
+    standardsNote: "Targets only. A certified lab prepares or supplies the standards and measures the actual pH and free chlorine on the day. The lab measured value is the ground truth, never the target. Nobody mixes standards at home. If a combined pH and chlorine pair cannot be held stable, the lab runs pH buffers and free chlorine standards as separate arms and each pad is analysed against its own truth.",
+    phones: [
+      { id: "phone-a", label: "Phone A, low cost Android", record: "Exact model, operating system, camera app and settings recorded before the run. Not chosen yet." },
+      { id: "phone-b", label: "Phone B, mid range Android", record: "Exact model, operating system, camera app and settings recorded before the run. Not chosen yet." },
+      { id: "phone-c", label: "Phone C, iPhone or second camera system", record: "Exact model, operating system, camera app and settings recorded before the run. Not chosen yet." }
+    ],
+    lighting: [
+      { id: "daylight-shade", label: "Lighting 1, bright diffuse daylight shade", record: "Source, distance and lux if a meter is available. No lux value is claimed before the run." },
+      { id: "indoor-warm", label: "Lighting 2, indoor warm artificial light", record: "Bulb type, distance and lux if a meter is available. No lux value is claimed before the run." }
+    ],
+    replicatesPerCell: 3,
+    matrix: {
+      standards: 5, phones: 3, lighting: 2, replicatesPerCell: 3,
+      plannedReads: 90,
+      plannedReadsPerStandard: 18,
+      cellRule: "Every standard is read on every phone under both lighting conditions, with 3 fresh strips per cell. 5 standards x 3 phones x 2 lighting x 3 replicates = 90 planned strip reads. Each read screens both pads. Field paired samples are a separate later arm and are not counted in the 90."
+    },
+    procedure: [
+      "Record the exact strip brand, lot, expiry, storage, and the maker stated dip and read window before the first read. A different brand needs its own matrix.",
+      "The certified lab prepares or supplies the standards, verifies actual pH and free chlorine on the day, and states holding time and disposal. Standards are never drunk and never mixed at home.",
+      "Randomise the order of standards, phones and lighting. Blind the reader to the standard identity and lab values until each screening result is locked.",
+      "Use a fresh strip for every replicate. Start the reagent kinetics timer at the dip, photograph inside the maker read window, and record the actual wait seconds.",
+      "Photograph with the calibration card spec, flash off, default camera settings, and no filters or editing. Record phone, lighting, card print type and temperature where available.",
+      "Log every attempt, including input quality gate refusals, anchor failures, retakes, expired timers and abandoned reads, with the reason. Refusals stay in the denominator.",
+      "Record the SHA-256 image hash, pipeline version, quality gate status and kinetics mode for every photo. The image itself is not uploaded.",
+      "Lock the screening results before unblinding. Any deviation is logged as a deviation, not quietly dropped."
+    ],
+    analysis: [
+      { metric: "MAE, mean absolute error", definition: "Mean of the absolute difference between the ClearWell screening value and the lab value, per pad, in pH units and mg/L free chlorine. Planned, not yet computed.", reportedBy: "Overall, and broken down by standard, phone and lighting. Accepted reads only, with the refusal rate beside it." },
+      { metric: "Bias", definition: "Mean signed difference, screening minus lab, per pad. Shows whether ClearWell reads high or low on average. Planned, not yet computed.", reportedBy: "Overall, and broken down by standard, phone and lighting." },
+      { metric: "Bland Altman agreement", definition: "Difference against mean for each paired read, with the mean difference and 95 percent limits of agreement at mean plus or minus 1.96 standard deviations of the differences, per pad. Planned, not yet computed.", reportedBy: "Plot and numbers per pad, overall and by phone and lighting. Correlation alone is not agreement and will not be reported as accuracy." },
+      { metric: "Warning sensitivity and specificity", definition: "At the predeclared warning thresholds, with Wilson confidence intervals, counting caution or poor as a warning. Planned, not yet computed.", reportedBy: "Overall and by phone and lighting, with false positive and false negative counts shown, not hidden inside a percentage." },
+      { metric: "Refusal rate", definition: "Quality gate, anchor, kinetics and confidence refusals divided by all attempts. Planned, not yet computed.", reportedBy: "Overall and by phone, lighting and standard, so hard conditions cannot be hidden by refusing them." },
+      { metric: "Repeatability", definition: "Spread across the 3 fresh strip replicates inside each cell. Planned, not yet computed.", reportedBy: "Range and standard deviation per cell, so one lucky strip cannot pose as the pattern." }
+    ],
+    acceptance: {
+      status: "thresholds-not-yet-set",
+      note: "Acceptance thresholds for MAE, bias, Bland Altman limits, sensitivity, specificity and refusal rate are written down and agreed with the certified lab or a statistician before the first read. They are deliberately blank here. Setting them after seeing results, or inventing them on this page, would not be validation.",
+      phMaeMax: null, chlorineMaeMaxMgL: null,
+      blandAltmanLimitsMax: null, sensitivityMin: null,
+      specificityMin: null, refusalRateMax: null
+    },
+    safety: [
+      "The certified lab handles standard preparation, storage and disposal under its own safety instructions. Nobody improvises chemicals at home.",
+      "Standards and samples are never drunk. Screening never delays a lab test or treatment advice where water is already suspect.",
+      "No result from this protocol is reported to a household as proof that water is safe."
+    ],
+    reportingFields: [
+      "standardId", "labPh", "labChlorineMgL", "labReportId",
+      "stripBrand", "stripLot", "stripExpiry", "phoneModel",
+      "lighting", "cardPrintType", "waitSeconds", "kineticsMode",
+      "inputQualityGateStatus", "anchorStatus", "pipelineVersion",
+      "imageSha256", "screeningPh", "screeningChlorineMgL",
+      "refused", "refusalReason", "deviations"
+    ],
+    results: {
+      status: "not-yet-run",
+      completedReads: null,
+      phMae: null, chlorineMaeMgL: null,
+      phBias: null, chlorineBiasMgL: null,
+      blandAltman: null,
+      sensitivity: null, specificity: null, refusalRate: null,
+      note: "No cell has been run. Every number above stays empty until the matrix is completed, unblinded and analysed as predeclared. Any accuracy number quoted before then would be invented."
+    },
+    claimGate: "Until this matrix is completed against lab verified standards, analysed as predeclared and reviewed, ClearWell must say: synthetic benchmark only, ground truth protocol not yet run, no field accuracy claimed, screening only, never proof that water is safe."
+  };
+  function groundTruthProtocol() {
+    return JSON.parse(JSON.stringify(GROUND_TRUTH_PROTOCOL));
+  }
+
   var CONFIDENCE_FLOOR = 0.55;
 
   /*
@@ -1090,14 +1462,29 @@
       white: samples.white, black: samples.black, variance: variance,
       regions: samples.regions || samples.qualityMetrics || null
     });
+    var kinetics = kineticsGate(samples.kinetics || { mode: "not-recorded" });
+    var kineticsRefuses = !!(samples.kinetics && !kinetics.canRead);
     if (anchor.status === "warn" || qualityGate.status === "warn") confidence = Math.min(confidence, 0.82);
-    if (anchor.status === "fail" || qualityGate.status === "fail") confidence = Math.min(confidence, 0.34);
+    if (anchor.status === "fail" || qualityGate.status === "fail" || kineticsRefuses) confidence = Math.min(confidence, 0.34);
     confidence = Math.round(confidence * 1000) / 1000;
 
     var verdict = evaluate({
       ph: phMatch.value, chlorine: clMatch.value, confidence: confidence
     });
-    if (qualityGate.status === "fail") {
+    if (kineticsRefuses) {
+      verdict = {
+        severity: "unclear",
+        statusLabel: "Do not rely on this result",
+        reason: "Reagent kinetics timer lock: " + kinetics.label + " " + kinetics.instruction +
+          (qualityGate.status === "fail"
+            ? " Input quality gate also failed: " + qualityGate.reasons.join(" ") : ""),
+        action: kinetics.instruction,
+        retest: kinetics.status === "expired"
+          ? "Dip a fresh strip and restart the timer."
+          : "Wait for the timer, then photograph and read inside the bottle read window.",
+        limit: LIMIT_TEXT
+      };
+    } else if (qualityGate.status === "fail") {
       verdict = {
         severity: "unclear",
         statusLabel: "Do not rely on this result",
@@ -1126,6 +1513,7 @@
       calibrationQuality: cal.quality,
       anchor: anchor,
       qualityGate: qualityGate,
+      kinetics: kinetics,
       pipelineVersion: PIPELINE_SPEC.version,
       uncertainty: anchor.uncertainty,
       tooDark: cal.tooDark,
@@ -2035,7 +2423,10 @@
         label: qualityGate.label,
         checks: qualityGate.checks,
         notMeasured: qualityGate.notMeasured,
-        tiltNote: qualityGate.tiltNote
+        tiltNote: qualityGate.tiltNote,
+        primaryFailure: qualityGate.primaryFailure || null,
+        actionPlan: qualityGate.actionPlan || [],
+        retake: qualityGate.retake || null
       } : {
         version: INPUT_QUALITY_SPEC.version,
         status: "not-recorded",
@@ -2044,13 +2435,16 @@
         notMeasured: ["exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"],
         tiltNote: INPUT_QUALITY_SPEC.tiltNote
       },
+      reagentKinetics: reading.kinetics || kineticsGate(data.kinetics || { mode: "not-recorded" }),
       validation: {
         syntheticSpecVersion: "clearwell-synthetic-benchmark/1.0",
         syntheticOnly: true,
         physicalStripProtocolVersion: PHYSICAL_STRIP_PROTOCOL.version,
         physicalStripProtocolStatus: PHYSICAL_STRIP_PROTOCOL.status,
+        groundTruthProtocolVersion: GROUND_TRUTH_PROTOCOL.version,
+        groundTruthProtocolStatus: GROUND_TRUTH_PROTOCOL.status,
         fieldAccuracyClaimed: false,
-        note: "Synthetic benchmark only. The physical strip protocol has not been run, so no field accuracy is claimed."
+        note: "Synthetic benchmark only. The physical strip protocol and ground truth matrix have not been run, so no field accuracy is claimed."
       },
       proof: {
         receiptCode: alert.receiptCode,
@@ -2107,6 +2501,18 @@
           (qualityGate.notMeasured.length
             ? " Not measured: " + qualityGate.notMeasured.join(", ") + "." : "")
         : "not recorded for this check."),
+      qualityGate && qualityGate.primaryFailure
+        ? "Quality gate fix, " + qualityGate.primaryFailure.fixTitle + ": " +
+          qualityGate.primaryFailure.fixSteps.join(" ") +
+          (qualityGate.primaryFailure.avoid ? " " + qualityGate.primaryFailure.avoid : "")
+        : "Quality gate fix: none needed for input quality.",
+      "Reagent kinetics: " + (reading.kinetics
+        ? reading.kinetics.label + " Mode " + reading.kinetics.mode +
+          ", bottle wait " + reading.kinetics.requiredSeconds + " seconds" +
+          (reading.kinetics.elapsedSeconds === null ? "" :
+            ", elapsed in app " + reading.kinetics.elapsedSeconds + " seconds") +
+          ". " + reading.kinetics.honesty
+        : "Timing not recorded for this check. No timing claim is made."),
       "Pipeline version: " + PIPELINE_SPEC.version,
       imageCustody.sha256
         ? "Image SHA-256: " + imageCustody.sha256 + " (" + imageCustody.hashedRepresentation +
@@ -2114,7 +2520,8 @@
         : "Image SHA-256: not recorded for this check. No hash is invented here.",
       "Validation status: synthetic benchmark only (clearwell-synthetic-benchmark/1.0). Physical strip protocol " +
         PHYSICAL_STRIP_PROTOCOL.version + " is " + PHYSICAL_STRIP_PROTOCOL.status +
-        ", so no field accuracy is claimed.",
+        " and ground truth matrix " + GROUND_TRUTH_PROTOCOL.version + " is " +
+        GROUND_TRUTH_PROTOCOL.status + ", so no field accuracy is claimed.",
       "What this colour means: " + ALERT_THRESHOLDS[severity],
       "Reason: " + (v.reason || "Not recorded."),
       "",
@@ -2159,6 +2566,7 @@
       imageCustody: imageCustody,
       pipelineVersion: PIPELINE_SPEC.version,
       qualityGate: qualityGate,
+      kinetics: structured.reagentKinetics,
       integrityChecksum: structured.integrity.checksum,
       json: structured,
       jsonText: JSON.stringify(structured, null, 2),
@@ -2197,6 +2605,11 @@
     syntheticSpec: syntheticSpec,
     PHYSICAL_STRIP_PROTOCOL: PHYSICAL_STRIP_PROTOCOL,
     physicalStripProtocol: physicalStripProtocol,
+    KINETICS_SPEC: KINETICS_SPEC,
+    kineticsSpec: kineticsSpec,
+    kineticsGate: kineticsGate,
+    GROUND_TRUTH_PROTOCOL: GROUND_TRUTH_PROTOCOL,
+    groundTruthProtocol: groundTruthProtocol,
     sanitiseAreaLabel: sanitiseAreaLabel,
     evaluate: evaluate,
     readStrip: readStrip,

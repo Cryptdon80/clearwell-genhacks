@@ -35,7 +35,7 @@ function checkById(gate, id) {
 
 test("input quality gate passes a clean photo and names every check", () => {
   const gate = core.inputQualityGate(goodSamples());
-  assert.equal(gate.version, "clearwell-input-quality/1.0");
+  assert.equal(gate.version, "clearwell-input-quality/1.1");
   assert.equal(gate.status, "pass");
   assert.deepEqual(gate.checks.map((c) => c.id), [
     "exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"
@@ -44,7 +44,7 @@ test("input quality gate passes a clean photo and names every check", () => {
   assert.match(gate.tiltNote, /no tilt angle is claimed/i);
   const reading = core.readStrip(goodSamples());
   assert.equal(reading.qualityGate.status, "pass");
-  assert.equal(reading.pipelineVersion, "clearwell-pipeline/3.0");
+  assert.equal(reading.pipelineVersion, "clearwell-pipeline/3.1");
   assert.notEqual(reading.verdict.severity, "unclear");
 });
 
@@ -130,7 +130,7 @@ test("image custody record is honest and never invents a hash", () => {
   assert.equal(record.algorithm, "SHA-256");
   assert.equal(record.sha256, sha);
   assert.equal(record.hashedRepresentation, "original uploaded file bytes");
-  assert.equal(record.pipelineVersion, "clearwell-pipeline/3.0");
+  assert.equal(record.pipelineVersion, "clearwell-pipeline/3.1");
   assert.equal(record.imageUploaded, false);
   assert.match(record.note, /does not prove when or where/);
 
@@ -148,9 +148,9 @@ test("image custody record is honest and never invents a hash", () => {
 
 test("pipeline version is published with stage versions", () => {
   const pipeline = core.pipelineSpec();
-  assert.equal(pipeline.version, "clearwell-pipeline/3.0");
+  assert.equal(pipeline.version, "clearwell-pipeline/3.1");
   const stages = Object.fromEntries(pipeline.stages.map((s) => [s.id, s.version]));
-  assert.equal(stages["input-quality-gate"], "clearwell-input-quality/1.0");
+  assert.equal(stages["input-quality-gate"], "clearwell-input-quality/1.1");
   assert.equal(stages["calibration-anchor"], "clearwell-calibration/1.0");
   assert.equal(stages["image-custody"], "clearwell-image-custody/1.0");
   assert.match(pipeline.note, /not an accuracy claim/);
@@ -213,7 +213,7 @@ test("lab handoff carries gate, SHA-256 custody, pipeline and validation status"
     date: "2026-12-23T08:00:00.000Z"
   });
   const json = sheet.json;
-  assert.equal(json.pipeline.version, "clearwell-pipeline/3.0");
+  assert.equal(json.pipeline.version, "clearwell-pipeline/3.1");
   assert.equal(json.imageCustody.sha256, sha);
   assert.equal(json.imageCustody.imageUploaded, false);
   assert.equal(json.inputQualityGate.status, "pass");
@@ -222,10 +222,10 @@ test("lab handoff carries gate, SHA-256 custody, pipeline and validation status"
   assert.equal(json.validation.physicalStripProtocolStatus, "not-yet-run");
   assert.equal(json.validation.fieldAccuracyClaimed, false);
   assert.equal(json.chainOfCustody[0].imageSha256, sha);
-  assert.equal(json.chainOfCustody[0].pipelineVersion, "clearwell-pipeline/3.0");
+  assert.equal(json.chainOfCustody[0].pipelineVersion, "clearwell-pipeline/3.1");
   assert.equal(core.verifyLabHandoffJson(json), true);
   assert.match(sheet.text, new RegExp("Image SHA-256: " + sha));
-  assert.match(sheet.text, /Pipeline version: clearwell-pipeline\/3\.0/);
+  assert.match(sheet.text, /Pipeline version: clearwell-pipeline\/3\.1/);
   assert.match(sheet.text, /Input quality gate: Input quality gate passed/);
   assert.match(sheet.text, /no field accuracy is claimed/);
 
@@ -259,7 +259,7 @@ test("review 3 surfaces are wired in the app", () => {
   assert.match(html, /id="quality-gate"/);
   assert.match(html, /Glare, tilt and exposure checked/);
   assert.match(html, /no tilt angle is claimed/i);
-  assert.match(html, /clearwell-pipeline\/3\.0/);
+  assert.match(html, /clearwell-pipeline\/3\.1/);
   assert.match(html, /SHA-256 hash of the original file bytes/);
 
   assert.match(app, /core\.inputQualityGate/);

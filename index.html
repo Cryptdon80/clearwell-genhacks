@@ -39,7 +39,7 @@
     <a href="#scan" data-nav="scan">Check water</a>
     <a href="#map" data-nav="map">Community map</a>
     <a href="#report" data-nav="report">Report</a>
-    <a href="#spec" data-nav="spec">Synthetic spec and physical protocol</a>
+    <a href="#spec" data-nav="spec">Synthetic spec, ground truth matrix and physical protocol</a>
   </nav>
   <a class="btn btn-primary mobile-menu-cta" href="#scan">Check water <span aria-hidden="true">&#8594;</span></a>
   <div class="google-auth google-auth-menu" data-google-auth="menu"></div>
@@ -250,7 +250,7 @@
         <p class="benchmark-loading">Running the synthetic benchmark on this device.</p>
       </div>
       <p class="benchmark-method">Warning means caution or poor. TP, FP, TN and FN count accepted synthetic cases only. Refusals are counted separately, so a dark photo cannot hide inside the accuracy numbers. Real accuracy still needs field testing with the exact local strip brand and certified lab comparison.</p>
-      <p class="benchmark-method"><a href="#spec">Open the synthetic spec page</a> for the full reproducible specification, what it does not test, and the physical strip protocol that must run before any field accuracy claim. That protocol is not yet run.</p>
+      <p class="benchmark-method"><a href="#spec">Open the synthetic spec page</a> for the full reproducible specification, what it does not test, the ground truth protocol matrix (known standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), and the physical strip protocol that must run before any field accuracy claim. That matrix is not yet run, so no field accuracy is claimed.</p>
     </section>
 
     <div class="limit-band" role="note" data-reveal>
@@ -264,7 +264,7 @@
     <div class="screen-head">
       <p class="eyebrow">Step 1 of 2</p>
       <h1 id="scan-title">Line up the strip</h1>
-      <p class="lede">Pick a sample strip to see the full flow, or upload your own photo taken inside this frame. The white and black squares are calibration anchors with known reference colours. They check the light and correct colour before any pad is read.</p>
+      <p class="lede">Pick a sample strip to see the full flow, or dip a real strip, start the reagent timer, and upload your photo inside this frame when it opens. The white and black squares are calibration anchors with known reference colours. They check the light and correct colour before any pad is read.</p>
     </div>
 
     <div class="scan-layout">
@@ -279,6 +279,40 @@
           <li data-step="pads">Reading pads</li>
           <li data-step="confidence">Confidence check</li>
         </ol>
+
+        <section class="kinetics" id="kinetics" aria-labelledby="kinetics-title" data-kinetics-status="not-started">
+          <div class="kinetics-head">
+            <span class="kinetics-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 2.8h4M12 2.8v3.2"/><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.8v3.7l2.6 1.8"/></svg></span>
+            <div>
+              <p class="eyebrow">Reagent kinetics timer lock</p>
+              <h2 id="kinetics-title">Dip, wait the bottle time, then read.</h2>
+              <p>Pads keep developing after the dip, so <strong>Read this strip</strong> stays locked until the wait printed on your strip bottle has elapsed. Timer <strong>clearwell-reagent-kinetics/1.0</strong>. The 30 second default matches the sample strip print only. Your bottle time always wins.</p>
+            </div>
+            <span class="kinetics-badge" id="kinetics-badge">Not started</span>
+          </div>
+          <div class="kinetics-controls">
+            <label class="kinetics-select-label" for="kinetics-wait">Wait time on your strip bottle
+              <select id="kinetics-wait">
+                <option value="15">15 seconds</option>
+                <option value="30" selected>30 seconds</option>
+                <option value="45">45 seconds</option>
+                <option value="60">60 seconds</option>
+                <option value="90">90 seconds</option>
+                <option value="120">120 seconds</option>
+              </select>
+            </label>
+            <button class="btn btn-primary" id="kinetics-start" type="button">I just dipped the strip. Start wait</button>
+            <button class="btn btn-ghost" id="kinetics-reset" type="button">Reset timer</button>
+          </div>
+          <div class="kinetics-meter" aria-hidden="true"><span id="kinetics-bar"></span></div>
+          <p class="kinetics-status" id="kinetics-status" aria-live="polite">For a real strip: dip it, tap start straight away, keep it flat beside the card, then photograph and upload when the timer opens. Sample strips are synthetic, so the timer does not apply to them.</p>
+          <label class="kinetics-attest" id="kinetics-attest-wrap" hidden>
+            <input type="checkbox" id="kinetics-attest">
+            <span>This photo was taken at the wait time printed on my strip bottle. I understand ClearWell cannot verify that from the photo, so it will be labelled attested, not verified.</span>
+          </label>
+          <p class="kinetics-honesty">Honest limit: the timer proves only that time elapsed in the app after you said you dipped. It cannot verify the dip moment, strip brand, expiry, temperature, or when an uploaded photo was taken. Screening pH and free chlorine only, never proof that water is safe.</p>
+        </section>
+
         <section class="anchor-panel" id="anchor-panel" aria-labelledby="anchor-title">
           <div class="anchor-head">
             <span class="anchor-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>
@@ -301,7 +335,7 @@
             <div>
               <p class="eyebrow">Input quality gate</p>
               <h2 id="quality-gate-title">Glare, tilt and exposure checked before pads are trusted.</h2>
-              <p>Gate <strong>clearwell-input-quality/1.0</strong>, pipeline <strong>clearwell-pipeline/3.0</strong>. A failed gate refuses the verdict and asks for a retake. Tilt is a brightness proxy from the anchor quadrants. No corner markers are detected and no tilt angle is claimed.</p>
+              <p>Gate <strong>clearwell-input-quality/1.1</strong>, pipeline <strong>clearwell-pipeline/3.1</strong>. A failed gate refuses the verdict and gives ordered fix steps for that exact failure, naming the darkest corner or the worst pad where the pixels show it. Tilt is a brightness proxy from the anchor quadrants. No corner markers are detected and no tilt angle is claimed.</p>
             </div>
             <span class="quality-gate-badge" id="quality-gate-badge">Waiting for a photo</span>
           </div>
@@ -311,6 +345,7 @@
             <li><strong>Tilt or shadow gradient</strong><span>Waiting. Uneven anchor quadrants fail. Proxy only, no angle claimed.</span></li>
             <li><strong>Blur or uneven pads</strong><span>Waiting. Very uneven pad colour fails.</span></li>
           </ul>
+          <div class="quality-fix" id="quality-fix" aria-live="polite" hidden></div>
           <p class="quality-gate-note" id="quality-gate-note">Choose a sample strip or upload a photo. The gate runs on this device. Your photo is hashed with SHA-256 for custody and is not uploaded.</p>
         </section>
 
@@ -422,12 +457,12 @@
   <!-- SPEC -->
   <section class="screen" id="screen-spec" aria-labelledby="spec-title" hidden>
     <div class="screen-head">
-      <p class="eyebrow">Synthetic spec page</p>
+      <p class="eyebrow">Synthetic spec page and ground truth matrix</p>
       <h1 id="spec-title">What the numbers mean, and what they do not.</h1>
-      <p class="lede"><strong>Synthetic benchmark, not field accuracy.</strong> This page publishes the full reproducible synthetic specification, the physical strip protocol that must run before any real accuracy claim, and the pipeline and image custody versions. The physical protocol is <strong>not yet run</strong>, so no field accuracy is claimed. Screening only, never proof that water is safe.</p>
+      <p class="lede"><strong>Synthetic benchmark, not field accuracy.</strong> This page publishes the full reproducible synthetic specification, the ground truth protocol matrix (known lab verified standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), the physical strip protocol, and the pipeline and image custody versions. The ground truth matrix is <strong>not yet run</strong>, so no field accuracy is claimed. Screening only, never proof that water is safe.</p>
     </div>
     <div id="spec-root" aria-live="polite">
-      <p class="benchmark-loading">Loading the synthetic specification and physical strip protocol.</p>
+      <p class="benchmark-loading">Loading the synthetic specification, ground truth protocol matrix and physical strip protocol.</p>
     </div>
     <div class="limit-band" role="note">
       <strong>Claim gate.</strong>

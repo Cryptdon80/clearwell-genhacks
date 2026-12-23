@@ -61,8 +61,10 @@ test("smoke: calibration anchor refuses dark, glare and missing card photos", ()
   });
   assert.equal(dark.anchor.status, "fail");
   assert.equal(dark.verdict.severity, "unclear");
+  assert.match(dark.verdict.reason, /Input quality gate failed/);
   assert.match(dark.verdict.reason, /Calibration anchor check failed/);
-  assert.match(dark.verdict.action, /Retake in bright, even light/);
+  assert.match(dark.verdict.action, /Fix the light first/);
+  assert.match(dark.verdict.action, /bright open shade/);
   assert.equal(dark.uncertainty.ph, null);
 
   const glare = core.anchorCheck([248, 248, 246], [168, 166, 160], 6);
