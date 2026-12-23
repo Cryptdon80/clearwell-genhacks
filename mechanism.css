@@ -1,0 +1,11 @@
+
+/* Spectral mechanism: dark prism hero, spaced caps, white pill. Own identity only. */
+:root{--mech:#22b8cf}
+header{background:#05070d!important;color:#fff!important;border-bottom:1px solid rgba(255,255,255,.14)!important}
+header a,header button{color:#fff!important}
+main>section:first-of-type,section:first-of-type{background:radial-gradient(720px 420px at 72% 38%,color-mix(in srgb,var(--mech) 55%,transparent),transparent 62%),linear-gradient(115deg,#05070d 30%,#14102e 62%,#2a1030 100%);color:#fff;border-radius:0 0 28px 28px;padding:84px 24px 72px}
+main>section:first-of-type h1,section:first-of-type h1{color:#fff;text-transform:uppercase;letter-spacing:.06em}
+main>section:first-of-type p,section:first-of-type p{color:rgba(255,255,255,.86)}
+button,[class*=btn],[class*=cta]{border-radius:999px}
+@media(max-width:640px){main>section:first-of-type,section:first-of-type{padding:48px 18px 44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

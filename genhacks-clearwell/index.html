@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-sleek="droplet">
+<html lang="en" data-theme="light" data-sleek="droplet" data-mechanism="spectral">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,7 +10,11 @@
 
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="motion.css">
-<link rel="stylesheet" href="sleek-3d.css"><style>:root{--sleek-accent:#22c55e}</style></head>
+<link rel="stylesheet" href="sleek-3d.css"><style>:root{--sleek-accent:#22c55e}</style><link rel="stylesheet" href="fintech.css">
+<link rel="stylesheet" href="nav-variety.css">
+<link rel="stylesheet" href="web3.css">
+<link rel="stylesheet" href="mechanism.css">
+</head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 
@@ -642,5 +646,6 @@ var b=document.getElementById("cycle-clear-cost");if(b)b.addEventListener("click
 var c=document.getElementById("cycle-clear-band");if(c)c.addEventListener("click",function(){var r=core.uncertaintyBand({ph:v("cycle-clear-ph"),chlorine:v("cycle-clear-cl"),confidence:v("cycle-clear-conf")});document.getElementById("cycle-clear-band-out").textContent=r.ok?("pH band: "+r.phBand[0]+" to "+r.phBand[1]+"\nFree chlorine band: "+r.chlorineBandMgL[0]+" to "+r.chlorineBandMgL[1]+" mg/L\n"+r.label+"\n"+r.limit):r.note;});})();
 </script>
 <script src="motion.js" defer></script>
-<script src="sleek-3d.js" defer></script></body>
+<script src="sleek-3d.js" defer></script><script src="nav-variety.js" data-mech="sui" data-cta="Check water" defer></script>
+</body>
 </html>

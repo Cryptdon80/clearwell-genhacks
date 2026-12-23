@@ -1,0 +1,12 @@
+/* ClearWell: Plaid blue data mechanism (see FINTECH-DESIGN-LIBRARY.md) */
+
+/* Fintech design library layer. Mechanism only, no copied layout, art, text or branding. */
+:root{--ft-a:#0369a1;--ft-b:#2dd4bf;--ft-wash:linear-gradient(120deg,rgba(2,132,199,.28),rgba(45,212,191,.18) 60%,transparent);}
+body{position:relative}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--ft-wash);opacity:.9}
+body>*{position:relative;z-index:1}
+h1{font-weight:850}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ft-b);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){[class*=card]{transform:none!important;transition:none!important}}
+/* Plaid mechanism: blue to teal data gradient, contour wave feel */
+[class*=card]{box-shadow:0 16px 38px rgba(3,105,161,.18)}
