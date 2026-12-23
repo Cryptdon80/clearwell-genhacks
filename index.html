@@ -6,16 +6,8 @@
 <title>ClearWell. Screen a water test strip with your phone</title>
 <meta name="description" content="ClearWell turns a phone photo of a water test strip into a plain language screening result and a community warning map. Screening only, never proof that water is safe.">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<meta name="color-scheme" content="light dark">
-<script>
-(function () {
-  var saved = null;
-  try { saved = localStorage.getItem("clearwell-theme"); } catch (e) {}
-  var theme = saved === "dark" || saved === "light" ? saved :
-    (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  document.documentElement.setAttribute("data-theme", theme);
-})();
-</script>
+<meta name="color-scheme" content="light">
+
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -33,10 +25,7 @@
     <a href="#report" data-nav="report"><span class="nav-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3.8h6.2L17.8 8v12.2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1Z"/><path d="M13 3.8V8h4.8"/><path d="M9 12h6M9 15.8h6"/></svg></span>Report</a>
   </nav>
   <span class="topbar-note">No login needed</span>
-  <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
-    <span class="theme-toggle-icon" aria-hidden="true"><svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.2 14.8A8.5 8.5 0 1 1 9.2 3.8a7 7 0 0 0 11 11Z"/></svg><svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg></span>
-    <span class="theme-toggle-label">Dark</span>
-  </button>
+  <a class="nav-cta" href="#scan">Check water</a>
   <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
     <span class="menu-btn-line" aria-hidden="true"></span>
     <span class="menu-btn-line" aria-hidden="true"></span>
@@ -52,11 +41,6 @@
     <a href="#report" data-nav="report">Report</a>
   </nav>
   <a class="btn btn-primary mobile-menu-cta" href="#scan">Check water <span aria-hidden="true">&#8594;</span></a>
-  <button class="theme-toggle mobile-menu-theme" id="theme-toggle-menu" type="button" aria-pressed="false" aria-label="Switch to dark mode">
-    <span class="theme-toggle-icon" aria-hidden="true"><svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.2 14.8A8.5 8.5 0 1 1 9.2 3.8a7 7 0 0 0 11 11Z"/></svg><svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg></span>
-    <span class="theme-toggle-label">Dark</span>
-    <span class="mobile-menu-theme-note">mode</span>
-  </button>
   <p class="mobile-menu-note">No sign in required. Sample strips run straight to a result.</p>
 </div>
 

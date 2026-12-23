@@ -3,25 +3,7 @@
   var core = window.ClearWellCore;
   var $ = function (sel) { return document.querySelector(sel); };
 
-  /* ---------- Theme: system first, then saved choice ---------- */
-  var THEME_KEY = "clearwell-theme";
-  function applyTheme(theme, save) {
-    document.documentElement.setAttribute("data-theme", theme);
-    var dark = theme === "dark";
-    document.querySelectorAll(".theme-toggle").forEach(function (btn) {
-      btn.setAttribute("aria-pressed", dark ? "true" : "false");
-      btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-      var label = btn.querySelector(".theme-toggle-label");
-      if (label) label.textContent = dark ? "Light" : "Dark";
-    });
-    if (save) { try { localStorage.setItem(THEME_KEY, theme); } catch (e) {} }
-  }
-  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light", false);
-  document.querySelectorAll(".theme-toggle").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark", true);
-    });
-  });
+  document.documentElement.setAttribute("data-theme", "light");
 
   /* ---------- Mobile menu: hamburger opens a full sleek menu ---------- */
   var menuBtn = $("#menu-btn");

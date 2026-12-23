@@ -1193,3 +1193,7 @@ main{padding-bottom:70px}
   .mobile-menu,.menu-btn,.menu-btn-line,.btn-arrow{transition:none}
 }
 @media print{.mobile-menu,.menu-btn{display:none!important}}
+
+.nav-cta,.mobile-menu-cta{background:linear-gradient(135deg,#19c37d,#0ea5e9);color:#fff!important;font-weight:900;border-radius:999px;padding:.7rem 1.1rem;text-decoration:none;box-shadow:0 10px 24px rgba(14,165,233,.35)}
+.mobile-menu-cta{display:block;text-align:center;margin:1rem 0;padding:1rem}
+html{color-scheme:light}
