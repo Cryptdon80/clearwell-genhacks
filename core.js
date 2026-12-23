@@ -235,6 +235,321 @@
     };
   }
 
+
+  /* ---------- Calibration specification ----------
+     One published spec for the card, the capture geometry and the
+     acceptance gate. The scan screen, the printable card, the lab
+     JSON and the README all read from these same numbers, so the
+     printed card and the code cannot quietly drift apart. */
+  var CALIBRATION_SPEC = {
+    version: "clearwell-calibration/1.0",
+    purpose: "Reference anchors for lighting correction before pH and free chlorine pads are screened. Screening only, never proof that water is safe.",
+    anchors: {
+      white: { rgb: [245, 245, 245], hex: "#F5F5F5", patchMm: 24 },
+      black: { rgb: [35, 35, 35], hex: "#232323", patchMm: 24 }
+    },
+    geometry: {
+      frameRegions: REGIONS,
+      patchMm: 24,
+      patchGapMm: 8,
+      scaleCheckMm: 50,
+      alignment: "Strip on the left, card on the right. White anchor above black anchor, each inside its dashed frame box, card flat in the same plane as the strip."
+    },
+    print: {
+      paper: "Matte white paper or card. No gloss, no lamination, no textured stock.",
+      scale: "Print at 100 percent actual size. Do not use fit to page or shrink to fit.",
+      scaleCheck: "Measure the printed scale bar with a ruler. It must measure 50 mm. If it does not, reprint at 100 percent before using the card.",
+      colour: "sRGB file colours. Turn off printer colour enhancement where the printer allows it. Home and shop printers vary, so a printed card is not certified.",
+      replace: "Replace the card if it fades, gets wet, creases, stains, or the anchor check starts failing in good light.",
+      gate: "The anchor check is the gate. A card that fails in bright, even light must not be used to force a reading."
+    },
+    capture: {
+      light: "Bright, even, diffuse light. No direct sun spot, shadow edge or glare across the strip or card.",
+      angle: "Phone parallel to the strip and card, filling the frame, with both anchors and both pads inside their boxes.",
+      timing: "Wait the time the strip maker states, then photograph promptly. Do not read a strip that has dried past its read window.",
+      distance: "Close enough that each anchor patch fills its box without the phone shadow falling on the card."
+    },
+    acceptance: {
+      fail: {
+        whiteMeanBelow: 80,
+        contrastBelow: 50,
+        blackMeanAbove: 120,
+        colourCastAbove: 115,
+        result: "No verdict. Retake in bright, even light."
+      },
+      warn: {
+        whiteMeanBelow: 130,
+        contrastBelow: 110,
+        blackMeanAbove: 80,
+        colourCastAbove: 55,
+        padVarianceAbove: 22,
+        result: "Verdict allowed with wider stated uncertainty."
+      },
+      gainClamp: [0.62, 1.7],
+      confidenceFloor: 0.55,
+      uncertainty: {
+        pass: { ph: 0.2, chlorineMgL: 0.2 },
+        warn: { ph: 0.4, chlorineMgL: 0.4 },
+        fail: null
+      }
+    },
+    limits: [
+      "The card corrects lighting. It does not calibrate the strip chemistry.",
+      "Strip brand, wait time, water temperature and camera processing still add error.",
+      "Field calibration against the exact local strip brand and certified lab results is still required before any accuracy claim."
+    ]
+  };
+
+  function calibrationSpec() {
+    return JSON.parse(JSON.stringify(CALIBRATION_SPEC));
+  }
+
+  var PRINT_SPEC = {
+    version: "clearwell-print/1.0",
+    page: "A4",
+    marginMm: 14,
+    scalePercent: 100,
+    scaleCheckMm: 50,
+    colourAdjust: "exact",
+    checks: [
+      "Print at 100 percent actual size. Do not use fit to page.",
+      "For the calibration card, measure the scale bar. It must measure 50 mm.",
+      "For the lab sheet, the receipt code and integrity checksum on paper must match the structured JSON. If either is missing or different, treat the copy as altered and reprint it.",
+      "Keep the screening limit on the printed sheet. A printed sheet without the limit is incomplete.",
+      "Use matte paper for the calibration card. Gloss and lamination create glare that can fail the anchor check."
+    ]
+  };
+
+  function printSpec() {
+    return JSON.parse(JSON.stringify(PRINT_SPEC));
+  }
+
+  /* ---------- Colour difference: CIEDE2000 deltaE ----------
+     Used by the synthetic benchmark to report how far pad colours
+     move under each generated illuminant, before and after anchor
+     correction. DeltaE here compares generated colours only. */
+  function srgbToLab(rgb) {
+    var lin = [0, 1, 2].map(function (c) {
+      var v = clamp(Number(rgb[c]) || 0, 0, 255) / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    var x = (lin[0] * 0.4124 + lin[1] * 0.3576 + lin[2] * 0.1805) / 0.95047;
+    var y = (lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722) / 1.0;
+    var z = (lin[0] * 0.0193 + lin[1] * 0.1192 + lin[2] * 0.9505) / 1.08883;
+    function f(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+    var fx = f(x), fy = f(y), fz = f(z);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+
+  function deltaE2000Lab(lab1, lab2) {
+    var rad = Math.PI / 180;
+    var L1 = lab1[0], a1 = lab1[1], b1 = lab1[2];
+    var L2 = lab2[0], a2 = lab2[1], b2 = lab2[2];
+    var C1 = Math.sqrt(a1 * a1 + b1 * b1);
+    var C2 = Math.sqrt(a2 * a2 + b2 * b2);
+    var Cbar = (C1 + C2) / 2;
+    var Cbar7 = Math.pow(Cbar, 7);
+    var G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + Math.pow(25, 7))));
+    var a1p = a1 * (1 + G), a2p = a2 * (1 + G);
+    var C1p = Math.sqrt(a1p * a1p + b1 * b1);
+    var C2p = Math.sqrt(a2p * a2p + b2 * b2);
+    function hue(ap, b) {
+      if (ap === 0 && b === 0) return 0;
+      var h = Math.atan2(b, ap) / rad;
+      return h < 0 ? h + 360 : h;
+    }
+    var h1p = hue(a1p, b1), h2p = hue(a2p, b2);
+    var dLp = L2 - L1;
+    var dCp = C2p - C1p;
+    var dhp = 0;
+    if (C1p * C2p !== 0) {
+      dhp = h2p - h1p;
+      if (dhp > 180) dhp -= 360;
+      else if (dhp < -180) dhp += 360;
+    }
+    var dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(dhp * rad / 2);
+    var Lbar = (L1 + L2) / 2;
+    var CbarP = (C1p + C2p) / 2;
+    var hbar;
+    if (C1p * C2p === 0) hbar = h1p + h2p;
+    else if (Math.abs(h1p - h2p) <= 180) hbar = (h1p + h2p) / 2;
+    else hbar = (h1p + h2p + (h1p + h2p < 360 ? 360 : -360)) / 2;
+    var T = 1 - 0.17 * Math.cos((hbar - 30) * rad) +
+      0.24 * Math.cos(2 * hbar * rad) +
+      0.32 * Math.cos((3 * hbar + 6) * rad) -
+      0.20 * Math.cos((4 * hbar - 63) * rad);
+    var dTheta = 30 * Math.exp(-Math.pow((hbar - 275) / 25, 2));
+    var CbarP7 = Math.pow(CbarP, 7);
+    var Rc = 2 * Math.sqrt(CbarP7 / (CbarP7 + Math.pow(25, 7)));
+    var Sl = 1 + (0.015 * Math.pow(Lbar - 50, 2)) / Math.sqrt(20 + Math.pow(Lbar - 50, 2));
+    var Sc = 1 + 0.045 * CbarP;
+    var Sh = 1 + 0.015 * CbarP * T;
+    var Rt = -Math.sin(2 * dTheta * rad) * Rc;
+    var termL = dLp / Sl, termC = dCp / Sc, termH = dHp / Sh;
+    return Math.sqrt(termL * termL + termC * termC + termH * termH +
+      Rt * termC * termH);
+  }
+
+  function deltaE(rgbA, rgbB) {
+    return Math.round(deltaE2000Lab(srgbToLab(rgbA), srgbToLab(rgbB)) * 1000) / 1000;
+  }
+
+  /* ---------- Synthetic illuminant benchmark ----------
+     Generated pad colours under generated lighting tints, read back
+     through the same readStrip pipeline as a photo. This checks the
+     software under controlled colour shifts. It is not field
+     accuracy: no real strip, water, phone or lab result is involved,
+     and it must never be quoted as proof that water is safe. */
+  var BENCHMARK_ILLUMINANTS = [
+    { id: "neutral-daylight", label: "Neutral daylight", tint: [1, 1, 1] },
+    { id: "bright-overcast", label: "Bright overcast", tint: [0.96, 0.98, 1] },
+    { id: "warm-tungsten", label: "Warm tungsten bulb", tint: [1, 0.82, 0.58] },
+    { id: "cool-shade", label: "Cool shade", tint: [0.82, 0.9, 1] },
+    { id: "fluorescent", label: "Fluorescent green cast", tint: [0.88, 1, 0.82] },
+    { id: "dim-warm", label: "Dim warm room", tint: [0.72, 0.58, 0.42] },
+    { id: "very-dim", label: "Very dim, should refuse", tint: [0.3, 0.29, 0.28] }
+  ];
+  var BENCHMARK_GRID = {
+    ph: [5.2, 5.8, 6.2, 6.8, 7.2, 7.8, 8.2, 8.8],
+    chlorineMgL: [0, 0.1, 0.4, 1.0, 1.8, 3.0]
+  };
+  var BENCHMARK_LABEL =
+    "Synthetic illuminant benchmark. Generated pad colours under generated lighting only. This is not field accuracy, not a lab result, and never proof that water is safe.";
+
+  function benchmarkNoise(seed, amplitude) {
+    var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+    return Math.round(((x - Math.floor(x)) * 2 - 1) * amplitude);
+  }
+
+  function benchmarkObserved(rgb, tint, seed, amplitude) {
+    /* Mild channel cross talk plus deterministic sensor noise, so the
+       white anchor gain cannot simply invert the tint perfectly. */
+    var mixed = [
+      rgb[0] * 0.97 + rgb[1] * 0.02 + rgb[2] * 0.01,
+      rgb[0] * 0.015 + rgb[1] * 0.97 + rgb[2] * 0.015,
+      rgb[0] * 0.01 + rgb[1] * 0.02 + rgb[2] * 0.97
+    ];
+    return mixed.map(function (v, c) {
+      return clamp(Math.round(v * tint[c]) + benchmarkNoise(seed + c * 17, amplitude), 0, 255);
+    });
+  }
+
+  function roundTo(n, places) {
+    if (n === null || !isFinite(n)) return null;
+    var f = Math.pow(10, places);
+    return Math.round(n * f) / f;
+  }
+
+  function summariseValues(values) {
+    if (!values.length) return { mean: null, median: null, p95: null, max: null };
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var mean = sorted.reduce(function (a, b) { return a + b; }, 0) / sorted.length;
+    function pct(q) {
+      return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+    }
+    return {
+      mean: roundTo(mean, 2),
+      median: roundTo(pct(0.5), 2),
+      p95: roundTo(pct(0.95), 2),
+      max: roundTo(sorted[sorted.length - 1], 2)
+    };
+  }
+
+  function summariseBenchmarkCases(cases) {
+    var accepted = cases.filter(function (c) { return !c.refused; });
+    var confusion = { tp: 0, fp: 0, tn: 0, fn: 0 };
+    accepted.forEach(function (c) {
+      if (c.truthWarning && c.predictedWarning) confusion.tp++;
+      else if (!c.truthWarning && c.predictedWarning) confusion.fp++;
+      else if (!c.truthWarning && !c.predictedWarning) confusion.tn++;
+      else confusion.fn++;
+    });
+    function ratio(num, den) { return den ? roundTo(num / den, 3) : null; }
+    return {
+      cases: cases.length,
+      accepted: accepted.length,
+      refused: cases.length - accepted.length,
+      refusalRate: ratio(cases.length - accepted.length, cases.length),
+      deltaEBefore: summariseValues(accepted.reduce(function (a, c) { return a.concat(c.deltaEBefore); }, [])),
+      deltaEAfter: summariseValues(accepted.reduce(function (a, c) { return a.concat(c.deltaEAfter); }, [])),
+      phMae: accepted.length ? roundTo(
+        accepted.reduce(function (a, c) { return a + Math.abs(c.phError); }, 0) / accepted.length, 3) : null,
+      chlorineMaeMgL: accepted.length ? roundTo(
+        accepted.reduce(function (a, c) { return a + Math.abs(c.chlorineError); }, 0) / accepted.length, 3) : null,
+      confusion: confusion,
+      precision: ratio(confusion.tp, confusion.tp + confusion.fp),
+      recall: ratio(confusion.tp, confusion.tp + confusion.fn),
+      specificity: ratio(confusion.tn, confusion.tn + confusion.fp),
+      falsePositiveRate: ratio(confusion.fp, confusion.fp + confusion.tn)
+    };
+  }
+
+  function syntheticBenchmark() {
+    var all = [];
+    var byIlluminant = BENCHMARK_ILLUMINANTS.map(function (illuminant, ii) {
+      var cases = [];
+      BENCHMARK_GRID.ph.forEach(function (ph, pi) {
+        BENCHMARK_GRID.chlorineMgL.forEach(function (chlorine, ci) {
+          var seed = 1000 + ii * 10000 + pi * 100 + ci * 7;
+          var phRef = colourForValue(PH_SCALE, ph);
+          var clRef = colourForValue(CHLORINE_SCALE, chlorine);
+          var observed = {
+            white: benchmarkObserved(ANCHOR_TARGETS.white, illuminant.tint, seed + 1, 3),
+            black: benchmarkObserved(ANCHOR_TARGETS.black, illuminant.tint, seed + 2, 3),
+            ph: benchmarkObserved(phRef, illuminant.tint, seed + 3, 5),
+            chlorine: benchmarkObserved(clRef, illuminant.tint, seed + 4, 5)
+          };
+          var reading = readStrip({
+            white: observed.white, black: observed.black,
+            ph: observed.ph, chlorine: observed.chlorine,
+            variance: 8 + Math.abs(benchmarkNoise(seed + 5, 5))
+          });
+          var truth = evaluate({ ph: ph, chlorine: chlorine, confidence: 1 });
+          var refused = reading.verdict.severity === "unclear";
+          var item = {
+            illuminant: illuminant.id,
+            truth: { ph: ph, chlorineMgL: chlorine, severity: truth.severity },
+            predicted: {
+              ph: refused ? null : reading.ph,
+              chlorineMgL: refused ? null : reading.chlorine,
+              severity: reading.verdict.severity,
+              confidence: reading.confidence,
+              anchorStatus: reading.anchor.status
+            },
+            refused: refused,
+            truthWarning: truth.severity === "caution" || truth.severity === "poor",
+            predictedWarning: reading.verdict.severity === "caution" ||
+              reading.verdict.severity === "poor",
+            phError: reading.ph - ph,
+            chlorineError: reading.chlorine - chlorine,
+            deltaEBefore: [deltaE(observed.ph, phRef), deltaE(observed.chlorine, clRef)],
+            deltaEAfter: [deltaE(reading.padColours.ph, phRef),
+              deltaE(reading.padColours.chlorine, clRef)]
+          };
+          cases.push(item);
+          all.push(item);
+        });
+      });
+      var summary = summariseBenchmarkCases(cases);
+      summary.id = illuminant.id;
+      summary.label = illuminant.label;
+      summary.tint = illuminant.tint.slice();
+      return summary;
+    });
+    return {
+      name: "Synthetic illuminant benchmark",
+      synthetic: true,
+      fieldAccuracy: false,
+      label: BENCHMARK_LABEL,
+      method: "Generated pH and free chlorine pad colours from the reference scales, shifted by seven generated illuminant tints with mild channel cross talk and deterministic noise, then read through the same anchor check, calibration and scoring pipeline as a photo. DeltaE is CIEDE2000 against the generated reference pad colour, before and after anchor correction, across accepted cases. Warning means caution or poor. Refusals are excluded from TP, FP, TN and FN and counted separately. Borderline grid values sit near warning thresholds on purpose, so threshold flips stay visible.",
+      screenedParameters: ["pH", "free chlorine"],
+      grid: JSON.parse(JSON.stringify(BENCHMARK_GRID)),
+      illuminants: byIlluminant,
+      overall: summariseBenchmarkCases(all),
+      disclaimer: BENCHMARK_LABEL + " Real accuracy needs field testing with the exact local strip brand, real phones and certified lab comparison."
+    };
+  }
+
   var CONFIDENCE_FLOOR = 0.55;
 
   /*
@@ -1049,6 +1364,125 @@
      rounded area only, the screening limits, and the next step:
      a certified lab test. It never presents the strip as a lab
      result and never carries a precise location. */
+
+  /* ---------- Structured lab handoff JSON and chain of custody ----------
+     The text sheet is for a person. The JSON is for a lab system or a
+     caretaker record: same screening fields, machine readable, with a
+     chain of custody that names each hand the sample still has to pass
+     through. Pending lab steps stay pending. Nothing here invents a
+     lab receipt or a lab result. The checksum is a local fingerprint
+     for spotting casual edits. It is not a cryptographic signature. */
+  function stableStringify(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) {
+      return "[" + value.map(stableStringify).join(",") + "]";
+    }
+    return "{" + Object.keys(value).sort().map(function (key) {
+      return JSON.stringify(key) + ":" + stableStringify(value[key]);
+    }).join(",") + "}";
+  }
+
+  function sanitiseCustodyText(text, fallback, maxLength) {
+    var clean = String(text || "").trim().replace(/\s+/g, " ");
+    clean = clean.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "");
+    clean = clean.replace(/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/g, "");
+    clean = clean.replace(/\s{2,}/g, " ").trim();
+    return (clean || fallback).slice(0, maxLength || 120);
+  }
+
+  function custodyEventHash(event) {
+    var copy = {};
+    Object.keys(event).forEach(function (key) {
+      if (key !== "eventHash") copy[key] = event[key];
+    });
+    return proofFingerprint(stableStringify(copy));
+  }
+
+  function buildChainOfCustody(data, context) {
+    var events = [
+      {
+        type: "screened",
+        status: "complete",
+        at: context.checkedAt || null,
+        actorRole: sanitiseCustodyText(data.collectorRole, "Household or caretaker", 48),
+        location: context.areaLabel,
+        note: "Strip screened for pH and free chlorine only. Screening only, never proof that water is safe."
+      },
+      {
+        type: "handoff-prepared",
+        status: "complete",
+        at: sanitiseCustodyText(data.preparedAt, "", 40) || context.checkedAt || null,
+        actorRole: "ClearWell on device",
+        location: context.areaLabel,
+        note: "Text sheet and structured JSON prepared with Proof Thread receipt " + context.receiptCode + "."
+      }
+    ];
+    var extra = Array.isArray(data.custodyEvents) ? data.custodyEvents.slice(0, 8) : [];
+    extra.forEach(function (event) {
+      if (!event || typeof event !== "object") return;
+      events.push({
+        type: sanitiseCustodyText(event.type, "custody-note", 40),
+        status: event.status === "complete" ? "complete" : "pending",
+        at: sanitiseCustodyText(event.at, "", 40) || null,
+        actorRole: sanitiseCustodyText(event.actorRole, "Not recorded", 48),
+        location: sanitiseAreaLabel(event.location) || context.areaLabel,
+        note: sanitiseCustodyText(event.note, "Custody note recorded.", 160)
+      });
+    });
+    events.push(
+      {
+        type: "lab-received",
+        status: "pending",
+        at: null,
+        actorRole: "Certified lab",
+        location: "Lab to complete",
+        note: "Lab records receipt time, lab name, sample identifier and condition on arrival. ClearWell does not fill this in.",
+        fieldsToComplete: ["receivedAt", "labName", "sampleId", "conditionOnArrival"]
+      },
+      {
+        type: "lab-result-linked",
+        status: "pending",
+        at: null,
+        actorRole: "Certified lab",
+        location: "Lab to complete",
+        note: "Lab report is linked here when issued. The screening result does not replace the lab result.",
+        fieldsToComplete: ["reportedAt", "labReportId", "resultSummary"]
+      }
+    );
+    var previousHash = "GENESIS";
+    return events.map(function (event, index) {
+      var chained = Object.assign({ sequence: index + 1 }, event, {
+        previousHash: previousHash
+      });
+      chained.eventHash = custodyEventHash(chained);
+      previousHash = chained.eventHash;
+      return chained;
+    });
+  }
+
+  function labJsonChecksum(payload) {
+    var copy = JSON.parse(JSON.stringify(payload));
+    if (copy.integrity) copy.integrity.checksum = null;
+    return "CHK-" + proofFingerprint(stableStringify(copy)).slice(3);
+  }
+
+  function verifyLabHandoffJson(payload) {
+    if (!payload || typeof payload !== "object") return false;
+    if (payload.schemaVersion !== "clearwell.lab-handoff/1.0") return false;
+    if (!payload.integrity || !payload.integrity.checksum) return false;
+    if (labJsonChecksum(payload) !== payload.integrity.checksum) return false;
+    var events = payload.chainOfCustody;
+    if (!Array.isArray(events) || !events.length) return false;
+    var previousHash = "GENESIS";
+    for (var i = 0; i < events.length; i++) {
+      if (events[i].sequence !== i + 1) return false;
+      if (events[i].previousHash !== previousHash) return false;
+      if (custodyEventHash(events[i]) !== events[i].eventHash) return false;
+      previousHash = events[i].eventHash;
+    }
+    return true;
+  }
+
   function labHandoff(input) {
     var data = input || {};
     var reading = data.reading || data;
@@ -1074,6 +1508,87 @@
       : severity === "good"
         ? "No urgent lab step from this strip alone. Book a certified lab test if warnings repeat, after flooding or repairs, or if taste, colour or smell changes."
         : "Book a certified lab test for this water point and give the lab this sheet. Ask the lab which microbiological and chemical tests fit this source, and follow their instructions for the sample bottle, timing and storage.";
+    var areaLabel = area || "Area not saved yet";
+    var custody = buildChainOfCustody(data, {
+      checkedAt: checkedAt || null,
+      areaLabel: areaLabel,
+      receiptCode: alert.receiptCode
+    });
+    var structured = {
+      schemaVersion: "clearwell.lab-handoff/1.0",
+      documentType: "screening-lab-handoff",
+      screeningOnly: true,
+      notLabResult: true,
+      neverProofSafe: true,
+      sample: {
+        sampleId: "CW-SAMPLE-" + alert.receiptCode.replace(/^CW-/, ""),
+        checkedAt: checkedAt || null,
+        area: areaLabel,
+        roundedLocation: rounded,
+        locationPrecision: "area only, about 1 km, no exact home pin",
+        waterSource: String(data.sourceType || data.source || "Not recorded").slice(0, 48),
+        stripSource: String(data.sourceLabel || "Strip photo").slice(0, 80)
+      },
+      screening: {
+        statusLabel: v.statusLabel || "Do not rely on this result",
+        severity: severity,
+        colour: alert.colour.label,
+        parameters: {
+          ph: unclear ? null : {
+            value: Math.round(Number(reading.ph) * 10) / 10,
+            unit: "pH",
+            usualStripRange: [6.5, 8.5]
+          },
+          freeChlorine: unclear ? null : {
+            value: Math.round(Number(reading.chlorine) * 10) / 10,
+            unit: "mg/L",
+            treatedWaterResidualWindowMgL: [0.2, 1.5]
+          }
+        },
+        screenedParameters: ["pH", "free chlorine"],
+        uncertainty: uncertainty,
+        photoConfidencePercent: Math.round(clamp(Number(reading.confidence) || 0, 0, 1) * 100),
+        thresholdNote: ALERT_THRESHOLDS[severity],
+        reason: v.reason || "Not recorded."
+      },
+      calibration: {
+        specVersion: CALIBRATION_SPEC.version,
+        anchorStatus: reading.anchor ? reading.anchor.status : "not-recorded",
+        anchorLabel: anchorLabel,
+        lighting: reading.anchor ? reading.anchor.lighting : null,
+        targets: ANCHOR_TARGETS,
+        observed: reading.anchor ? reading.anchor.observed : null,
+        qualityPercent: Math.round(clamp(Number(reading.calibrationQuality) || 0, 0, 1) * 100)
+      },
+      proof: {
+        receiptCode: alert.receiptCode,
+        retestBy: retestAt || null,
+        note: "Receipt code spots changed copies of the recorded screening fields. It is not a lab certificate."
+      },
+      limits: {
+        text: ALERT_LIMIT,
+        notTested: ["bacteria", "viruses", "lead", "nitrate", "hardness", "other chemicals"]
+      },
+      nextStep: nextStep,
+      chainOfCustody: custody,
+      printIntegrity: {
+        page: PRINT_SPEC.page,
+        marginMm: PRINT_SPEC.marginMm,
+        scalePercent: PRINT_SPEC.scalePercent,
+        receiptCode: alert.receiptCode,
+        check: "Receipt code and integrity checksum on paper must match this JSON. If either is missing or different, treat the copy as altered and reprint it at 100 percent actual size."
+      },
+      integrity: {
+        algorithm: "ClearWell local fingerprint checksum over stable JSON with integrity.checksum excluded. Tamper evident for casual edits, not a cryptographic signature.",
+        checksum: null
+      }
+    };
+    structured.integrity.checksum = labJsonChecksum(structured);
+    var custodyLines = custody.map(function (event) {
+      return event.sequence + ". " + event.type + " [" + event.status + "]" +
+        (event.at ? " at " + event.at : "") + ". " + event.actorRole +
+        ". " + event.note;
+    });
     var lines = [
       "ClearWell lab handoff sheet",
       "Screening only. This sheet is not a lab result and never proof that water is safe.",
@@ -1103,6 +1618,13 @@
       "This strip screened pH and free chlorine only. It did not test for bacteria, viruses, lead, nitrate, hardness or other chemicals.",
       "",
       "Next step: " + nextStep,
+      "",
+      "Chain of custody:",
+      custodyLines.join("\n"),
+      "",
+      "Structured JSON: clearwell.lab-handoff/1.0, with the same screening fields, calibration anchor, limits and chain of custody. Download the JSON file beside this sheet for lab systems.",
+      "Integrity checksum: " + structured.integrity.checksum,
+      "Print check: print at 100 percent actual size on A4. The receipt code and integrity checksum on paper must match the JSON. If either is missing or different, treat the copy as altered and reprint it. Keep this screening limit on the printed sheet.",
       severity === "poor" ? ALERT_CONFIRM_RED : null,
       "Please stay calm. One strip screening is a reason to confirm and test, not a confirmed contamination result."
     ].filter(function (line) { return line !== null; });
@@ -1126,6 +1648,11 @@
       receiptCode: alert.receiptCode,
       nextStep: nextStep,
       limit: ALERT_LIMIT,
+      chainOfCustody: custody,
+      integrityChecksum: structured.integrity.checksum,
+      json: structured,
+      jsonText: JSON.stringify(structured, null, 2),
+      jsonFileName: "clearwell-lab-handoff-" + alert.receiptCode.toLowerCase() + ".json",
       fileName: "clearwell-lab-handoff-" + alert.receiptCode.toLowerCase() + ".txt",
       text: text,
       charCount: text.length
@@ -1133,6 +1660,8 @@
   }
 
   function labHandoffText(input) { return labHandoff(input).text; }
+  function labHandoffJson(input) { return labHandoff(input).json; }
+  function labHandoffJsonText(input) { return labHandoff(input).jsonText; }
 
   return {
     LIMIT_TEXT: LIMIT_TEXT,
@@ -1178,7 +1707,21 @@
     neighbourAlertText: neighbourAlertText,
     ALERT_THRESHOLDS: ALERT_THRESHOLDS,
     ALERT_EXPIRY_HOURS: ALERT_EXPIRY_HOURS,
+    CALIBRATION_SPEC: CALIBRATION_SPEC,
+    calibrationSpec: calibrationSpec,
+    PRINT_SPEC: PRINT_SPEC,
+    printSpec: printSpec,
+    srgbToLab: srgbToLab,
+    deltaE2000Lab: deltaE2000Lab,
+    deltaE: deltaE,
+    BENCHMARK_ILLUMINANTS: BENCHMARK_ILLUMINANTS,
+    BENCHMARK_LABEL: BENCHMARK_LABEL,
+    syntheticBenchmark: syntheticBenchmark,
     labHandoff: labHandoff,
-    labHandoffText: labHandoffText
+    labHandoffText: labHandoffText,
+    labHandoffJson: labHandoffJson,
+    labHandoffJsonText: labHandoffJsonText,
+    verifyLabHandoffJson: verifyLabHandoffJson,
+    stableStringify: stableStringify
   };
 });

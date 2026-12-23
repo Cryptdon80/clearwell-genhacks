@@ -234,6 +234,22 @@
       <div id="passport-home"></div>
     </section>
 
+
+    <section class="benchmark" id="benchmark" aria-labelledby="benchmark-title">
+      <div class="benchmark-head">
+        <div>
+          <p class="eyebrow">Measured honestly</p>
+          <h2 id="benchmark-title">Synthetic illuminant benchmark</h2>
+          <p class="benchmark-label"><strong>Synthetic benchmark, not field accuracy.</strong> Generated pH and free chlorine pad colours under generated lighting, read through the same pipeline as a photo. No real strip, water, phone or lab result is involved. Screening only, never proof that water is safe.</p>
+        </div>
+        <span class="benchmark-badge">DeltaE CIEDE2000</span>
+      </div>
+      <div id="benchmark-root" aria-live="polite">
+        <p class="benchmark-loading">Running the synthetic benchmark on this device.</p>
+      </div>
+      <p class="benchmark-method">Warning means caution or poor. TP, FP, TN and FN count accepted synthetic cases only. Refusals are counted separately, so a dark photo cannot hide inside the accuracy numbers. Real accuracy still needs field testing with the exact local strip brand and certified lab comparison.</p>
+    </section>
+
     <div class="limit-band" role="note" data-reveal>
       <strong>What ClearWell cannot do.</strong>
       <span>A strip cannot detect bacteria, viruses, lead or many chemicals. ClearWell is a screening aid, not a lab. Repeated warnings should go to a certified lab test.</span>
@@ -275,6 +291,40 @@
           </div>
           <p class="anchor-status" id="anchor-status" aria-live="polite">Choose a sample strip or upload a photo. The anchor and lighting check runs before pads are trusted.</p>
           <p class="anchor-uncertainty" id="anchor-uncertainty">Uncertainty is shown with every result. A weak anchor widens it. A failed anchor means no number is offered.</p>
+        </section>
+
+        <section class="calibration-spec" id="calibration-spec" aria-labelledby="calibration-spec-title">
+          <div class="calibration-spec-head">
+            <div>
+              <p class="eyebrow">Calibration specification</p>
+              <h2 id="calibration-spec-title">One card spec. Print it, measure it, then trust the anchor gate.</h2>
+              <p>Spec <strong>clearwell-calibration/1.0</strong>. White anchor target RGB 245, 245, 245. Black anchor target RGB 35, 35, 35. Each patch prints at 24 mm square on matte paper, with a 50 mm scale check bar. Home and shop printers vary, so a printed card is not certified. The anchor check refuses a bad card or bad light instead of forcing a reading.</p>
+            </div>
+            <button class="btn btn-ghost" id="print-calibration-card" type="button">Print calibration card</button>
+          </div>
+          <ul class="spec-grid" aria-label="Calibration specification summary">
+            <li><strong>Print scale</strong><span>100 percent actual size. No fit to page. Scale bar must measure 50 mm.</span></li>
+            <li><strong>Paper</strong><span>Matte white paper or card. No gloss, lamination or textured stock.</span></li>
+            <li><strong>Capture</strong><span>Bright, even, diffuse light. Phone parallel, strip and card flat in one plane.</span></li>
+            <li><strong>Anchor gate</strong><span>Fail below white mean 80, contrast 50, above black mean 120, or colour cast above 115. No verdict on fail.</span></li>
+            <li><strong>Uncertainty</strong><span>About plus or minus 0.2 on a clean anchor, 0.4 on a weak anchor, no number on a failed anchor.</span></li>
+            <li><strong>Replace</strong><span>Replace the card if it fades, gets wet, creases or stains.</span></li>
+          </ul>
+          <div class="calibration-card" id="calibration-card-print" aria-label="Printable calibration card preview">
+            <div class="calibration-card-head">
+              <strong>ClearWell calibration card</strong>
+              <span>clearwell-calibration/1.0</span>
+            </div>
+            <div class="calibration-patches">
+              <span class="calibration-patch patch-white"><i></i><b>White anchor</b><small>RGB 245, 245, 245. 24 mm</small></span>
+              <span class="calibration-patch patch-black"><i></i><b>Black anchor</b><small>RGB 35, 35, 35. 24 mm</small></span>
+            </div>
+            <div class="scale-check" aria-label="Scale check bar, 50 millimetres when printed at 100 percent">
+              <span class="scale-bar"></span>
+              <small>Scale check: this bar must measure 50 mm after printing at 100 percent. If it does not, reprint. Do not use fit to page.</small>
+            </div>
+            <p class="calibration-card-note">Place the strip on the left and this card on the right, white above black, inside the frame boxes. Screening pH and free chlorine only. Never proof that water is safe.</p>
+          </div>
         </section>
         <div class="scan-reel" id="scan-reel" hidden>
           <span class="scan-reel-strip" aria-hidden="true">

@@ -1,1 +1,11 @@
-{"description": "ClearWell turns a phone photo of a water test strip into a plain language screening result and a community warning map. Screening only, never proof that water is safe.", "license": "MIT", "name": "clearwell", "private": true, "scripts": {"start": "python3 -m http.server 8765", "test": "node --test tests/core.test.js tests/smoke.test.js"}, "version": "1.0.0"}
+{
+  "description": "ClearWell turns a phone photo of a water test strip into a plain language screening result and a community warning map. Screening only, never proof that water is safe.",
+  "license": "MIT",
+  "name": "clearwell",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8765",
+    "test": "node --test tests/core.test.js tests/smoke.test.js tests/review2.test.js"
+  },
+  "version": "1.0.0"
+}

@@ -527,6 +527,68 @@
     if (playBtn) playBtn.addEventListener("click", function () { playWelltone(reading); });
   }
 
+
+  /* Synthetic illuminant benchmark, rendered from core so the Home
+     numbers always match the tested pipeline. Labelled synthetic in
+     the static HTML as well, so the limit shows even before this runs. */
+  function pctLabel(value) {
+    return value === null || value === undefined ? "not applicable" :
+      Math.round(value * 1000) / 10 + "%";
+  }
+  function renderBenchmark() {
+    var el = $("#benchmark-root");
+    if (!el || !core.syntheticBenchmark) return;
+    var bench = core.syntheticBenchmark();
+    var o = bench.overall;
+    var rows = bench.illuminants.map(function (item) {
+      var c = item.confusion;
+      return "<tr><th scope=\"row\">" + esc(item.label) + "</th>" +
+        "<td>" + item.accepted + " accepted, " + item.refused + " refused</td>" +
+        "<td>" + (item.deltaEBefore.mean === null ? "refused" :
+          item.deltaEBefore.mean.toFixed(2) + " to " + item.deltaEAfter.mean.toFixed(2)) + "</td>" +
+        "<td>" + (item.phMae === null ? "refused" : item.phMae.toFixed(3)) + "</td>" +
+        "<td>" + (item.chlorineMaeMgL === null ? "refused" : item.chlorineMaeMgL.toFixed(3)) + "</td>" +
+        "<td>TP " + c.tp + ", FP " + c.fp + ", TN " + c.tn + ", FN " + c.fn + "</td></tr>";
+    }).join("");
+    el.innerHTML =
+      '<div class="benchmark-cards" aria-label="Synthetic benchmark summary">' +
+      '<article><strong>' + o.cases + '</strong><span>synthetic cases across ' +
+      bench.illuminants.length + ' generated illuminants</span></article>' +
+      '<article><strong>' + o.deltaEBefore.mean.toFixed(2) + ' to ' +
+      o.deltaEAfter.mean.toFixed(2) + '</strong><span>mean deltaE before and after anchor correction, accepted cases</span></article>' +
+      '<article><strong>TP ' + o.confusion.tp + ' / FP ' + o.confusion.fp +
+      '</strong><span>TN ' + o.confusion.tn + ' / FN ' + o.confusion.fn +
+      '. Precision ' + pctLabel(o.precision) + ', recall ' + pctLabel(o.recall) +
+      ', false positive rate ' + pctLabel(o.falsePositiveRate) + '</span></article>' +
+      '<article><strong>' + o.refused + ' refused</strong><span>' +
+      pctLabel(o.refusalRate) + ' of synthetic cases, counted outside TP, FP, TN and FN</span></article>' +
+      "</div>" +
+      '<div class="benchmark-table-wrap"><table class="benchmark-table">' +
+      "<caption>Synthetic results by generated illuminant. Not field accuracy.</caption>" +
+      "<thead><tr><th scope=\"col\">Illuminant</th><th scope=\"col\">Cases</th>" +
+      "<th scope=\"col\">Mean deltaE</th><th scope=\"col\">pH MAE</th>" +
+      "<th scope=\"col\">Chlorine MAE mg/L</th><th scope=\"col\">Warning confusion</th></tr></thead>" +
+      "<tbody>" + rows + "</tbody></table></div>";
+  }
+
+  /* Print integrity: keep the print class on until the browser says
+     printing finished, so a slow print preview cannot lose the sheet
+     layout or the calibration card scale. */
+  function printWithClass(className) {
+    document.body.classList.add(className);
+    function cleanup() {
+      document.body.classList.remove(className);
+      window.removeEventListener("afterprint", cleanup);
+    }
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+    setTimeout(cleanup, 30000);
+  }
+  var printCardBtn = $("#print-calibration-card");
+  if (printCardBtn) printCardBtn.addEventListener("click", function () {
+    printWithClass("printing-calibration");
+  });
+
   function renderPassportHome() {
     var el = $("#passport-home");
     if (el) el.innerHTML = passportHtml(core.passportFor(allChecks(), "School gate area", confirmations()), true);
@@ -593,7 +655,7 @@
       if (isActive) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    if (name === "home") renderPassportHome();
+    if (name === "home") { renderPassportHome(); renderBenchmark(); }
     if (name === "map") renderMap();
     if (name === "report") renderReport();
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -1126,6 +1188,13 @@
      included, limits inside the sheet itself. */
   function labHandoffHtml(r) {
     var sheet = core.labHandoff(proofInput(r));
+    var custody = sheet.chainOfCustody.map(function (event) {
+      return '<li class="custody-step custody-' + esc(event.status) + '">' +
+        "<span>" + event.sequence + "</span><div><strong>" + esc(event.type) +
+        " [" + esc(event.status) + "]</strong><p>" + esc(event.actorRole) +
+        (event.at ? " at " + esc(event.at) : "") + ". " + esc(event.note) +
+        "</p></div></li>";
+    }).join("");
     return '<section class="lab-handoff" id="lab-handoff" aria-labelledby="lab-handoff-title">' +
       '<div class="lab-paper">' +
       '<div class="lab-head"><div><p class="result-kicker">' + icon("flask") +
@@ -1137,9 +1206,20 @@
       '<div class="lab-receipt"><small>Receipt code</small><strong>' +
       esc(sheet.receiptCode) + "</strong><span>" + esc(sheet.checkedLabel) + "</span></div></div>" +
       '<pre class="lab-text" id="lab-handoff-text" tabindex="0">' + esc(sheet.text) + "</pre>" +
+      '<div class="custody-box"><h3>Chain of custody</h3>' +
+      "<p>Screened and handoff prepared are recorded now. Lab receipt and lab result stay pending for the certified lab to complete. The structured JSON carries the same chain with linked event hashes.</p>" +
+      '<ol class="custody-list">' + custody + "</ol>" +
+      '<p class="print-integrity-note"><strong>Print integrity.</strong> Print at 100 percent actual size on A4. Receipt ' +
+      esc(sheet.receiptCode) + " and integrity checksum " + esc(sheet.integrityChecksum) +
+      " on paper must match the JSON. If either is missing or different, treat the copy as altered and reprint it.</p></div>" +
+      '<p class="print-only lab-print-footer">ClearWell screening only, never proof that water is safe. Receipt ' +
+      esc(sheet.receiptCode) + ". Integrity checksum " + esc(sheet.integrityChecksum) +
+      ". Print at 100 percent actual size. If this footer is missing, the printed copy is incomplete.</p>" +
       '<div class="lab-actions">' +
       '<button class="btn btn-primary" id="download-lab" type="button">' + icon("download") + "Download lab sheet</button>" +
+      '<button class="btn btn-ghost" id="download-lab-json" type="button">' + icon("download") + "Download lab JSON</button>" +
       '<button class="btn btn-ghost" id="copy-lab" type="button">' + icon("copy") + "Copy lab sheet</button>" +
+      '<button class="btn btn-ghost" id="copy-lab-json" type="button">' + icon("copy") + "Copy lab JSON</button>" +
       '<button class="btn btn-ghost" id="print-lab" type="button">' + icon("printer") + "Print lab sheet</button>" +
       '<span class="copy-note" id="lab-note" aria-live="polite"></span>' +
       "</div></div></section>";
@@ -1151,8 +1231,8 @@
     } else fallbackCopy(text, done);
   }
 
-  function downloadText(fileName, text) {
-    var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  function downloadText(fileName, text, mimeType) {
+    var blob = new Blob([text], { type: mimeType || "text/plain;charset=utf-8" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
@@ -1164,9 +1244,7 @@
   }
 
   function printLabSheet() {
-    document.body.classList.add("printing-lab");
-    window.print();
-    setTimeout(function () { document.body.classList.remove("printing-lab"); }, 400);
+    printWithClass("printing-lab");
   }
 
   function wireLabHandoff(r) {
@@ -1183,6 +1261,20 @@
         cp.innerHTML = icon("check") + "Lab sheet copied";
         var note = $("#lab-note");
         if (note) note.textContent = "Paste it into a message to the lab or caretaker.";
+      });
+    });
+    var dlJson = $("#download-lab-json");
+    if (dlJson) dlJson.addEventListener("click", function () {
+      downloadText(sheet.jsonFileName, sheet.jsonText, "application/json;charset=utf-8");
+      var note = $("#lab-note");
+      if (note) note.textContent = "Structured lab JSON downloaded with chain of custody and integrity checksum.";
+    });
+    var cpJson = $("#copy-lab-json");
+    if (cpJson) cpJson.addEventListener("click", function () {
+      copyText(sheet.jsonText, function () {
+        cpJson.innerHTML = icon("check") + "Lab JSON copied";
+        var note = $("#lab-note");
+        if (note) note.textContent = "Paste the JSON into the lab or caretaker record.";
       });
     });
     var pr = $("#print-lab");
@@ -1556,7 +1648,7 @@
             "</strong>. Copy ready SMS or WhatsApp slip, included in the copied report.</td></tr>" +
           "<tr><th>Lab handoff</th><td><strong>" +
             esc(core.labHandoff(proofInput(r)).receiptCode) +
-            "</strong>. Downloadable sheet with parameters, uncertainty, limits and lab next step.</td></tr>" +
+            "</strong>. Downloadable text sheet and structured JSON with parameters, uncertainty, chain of custody, integrity checksum, limits and lab next step.</td></tr>" +
           "<tr><th>Why</th><td>" + esc(v.reason) + "</td></tr>" +
           "<tr><th>Next action</th><td>" + esc(v.action) + "</td></tr>" +
           "<tr><th>Retest</th><td>" + esc(v.retest) + " Status: <strong id=\"retest-status\">" +
@@ -1571,6 +1663,7 @@
         '<button class="btn btn-ghost" id="copy-warning" type="button">' + icon("share") + "Copy warning card</button>" +
         '<button class="btn btn-ghost" id="download-lab-report" type="button">' + icon("download") + "Download lab sheet</button>" +
         '<button class="btn btn-ghost" id="copy-lab-report" type="button">' + icon("flask") + "Copy lab sheet</button>" +
+        '<button class="btn btn-ghost" id="download-lab-json-report" type="button">' + icon("download") + "Download lab JSON</button>" +
         '<button class="btn btn-ghost" id="print-report" type="button">Print or save PDF</button>' +
         '<button class="btn btn-ghost" id="toggle-retest" type="button">' +
           (state.retested ? "Mark not retested" : "Mark as retested") + "</button>" +
@@ -1611,6 +1704,11 @@
       copyText(core.labHandoffText(proofInput(r)), function () {
         $("#copy-note").textContent = "Lab sheet copied.";
       });
+    });
+    $("#download-lab-json-report").addEventListener("click", function () {
+      var sheet = core.labHandoff(proofInput(r));
+      downloadText(sheet.jsonFileName, sheet.jsonText, "application/json;charset=utf-8");
+      $("#copy-note").textContent = "Structured lab JSON downloaded.";
     });
     $("#print-report").addEventListener("click", function () { window.print(); });
     $("#toggle-retest").addEventListener("click", function () {
