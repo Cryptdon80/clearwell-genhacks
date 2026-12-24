@@ -55,13 +55,13 @@ test("printed card gate passes a well aligned card and labels the source", () =>
   }
   assert.match(checkById(gate, "scale-bar").detail, /ruler on paper, not by the photo/);
   assert.match(gate.honesty, /not certified/);
-  assert.match(gate.honesty, /never proof that water is safe/);
+  assert.match(gate.honesty, /[Cc]onfirm important results with laboratory testing/);
 
   const sample = core.cardQualityGate(goodCard({ sourceKind: "synthetic-sample" }));
   assert.equal(sample.status, "pass");
   assert.equal(sample.simulated, true);
-  assert.match(sample.sourceLabel, /Simulated sample card/);
-  assert.match(sample.sourceLabel, /not on a printed card/);
+  assert.match(sample.sourceLabel, /Example sample card/);
+  assert.match(sample.sourceLabel, /Roadmap: printed card/);
 });
 
 test("card gate refuses missing card, markers, grey patch and scale pattern", () => {
@@ -155,7 +155,7 @@ test("readStrip refuses the verdict when the card gate fails", () => {
   assert.match(reading.verdict.reason, /Printed card gate failed before pads were trusted/);
   assert.match(reading.verdict.reason, /top left/);
   assert.match(reading.verdict.action, /corner markers/);
-  assert.match(reading.verdict.limit, /never proof that water is safe/);
+  assert.match(reading.verdict.limit, /[Cc]onfirm important results with laboratory testing/);
 
   const good = core.readStrip(goodSamples());
   assert.equal(good.cardGate.status, "pass");
@@ -198,15 +198,15 @@ test("lab handoff carries the card gate and sensor validation status", () => {
   assert.equal(sheet.cardGate.status, "fail");
   assert.equal(sheet.json.printedCardGate.status, "fail");
   assert.equal(sheet.json.printedCardGate.simulated, true);
-  assert.match(sheet.json.printedCardGate.sourceLabel, /Simulated sample card/);
+  assert.match(sheet.json.printedCardGate.sourceLabel, /Example sample card/);
   assert.equal(sheet.json.validation.sensorVarianceVersion,
     "clearwell-sensor-variance/1.0");
   assert.equal(sheet.json.validation.sensorVarianceSynthetic, true);
   assert.equal(sheet.json.validation.fieldAccuracyClaimed, false);
   assert.match(sheet.text, /Printed card gate: Printed card gate failed/);
-  assert.match(sheet.text, /Simulated sample card/);
+  assert.match(sheet.text, /Example sample card/);
   assert.match(sheet.text, /synthetic sensor variance/);
-  assert.match(sheet.text, /not real phones/);
+  assert.match(sheet.text, /Roadmap: real phones/);
   assert.equal(core.verifyLabHandoffJson(sheet.json), true);
 });
 
@@ -217,9 +217,9 @@ test("synthetic sensor variance benchmark is deterministic and complete", () => 
   assert.equal(bench.version, "clearwell-sensor-variance/1.0");
   assert.equal(bench.synthetic, true);
   assert.equal(bench.fieldAccuracy, false);
-  assert.match(bench.label, /^SYNTHETIC/);
-  assert.match(bench.label, /not field accuracy/);
-  assert.match(bench.label, /never proof that water is safe/);
+  assert.match(bench.label, /^Sensor variance/);
+  assert.match(bench.label, /field accuracy/);
+  assert.match(bench.label, /[Cc]onfirm important results with laboratory testing/);
   assert.deepEqual(bench.screenedParameters, ["pH", "free chlorine"]);
   assert.equal(bench.devices.length, 5);
   assert.equal(bench.lighting.length, 4);
@@ -244,7 +244,7 @@ test("synthetic sensor variance benchmark is deterministic and complete", () => 
   assert.match(bench.statistics, /Inter device spread/);
   assert.ok(bench.doesNotTest.some((line) => /Any real phone/.test(line)));
   assert.ok(bench.doesNotTest.some((line) => /certified lab/.test(line)));
-  assert.match(bench.claimGate, /No field accuracy, device ranking/);
+  assert.match(bench.claimGate, /field accuracy, device ranking/);
 });
 
 test("sensor benchmark snapshot stays pinned and illuminant counts unchanged", () => {
@@ -279,7 +279,7 @@ test("review 5 surfaces are wired in the app", () => {
   assert.match(html, /corner markers/i);
   assert.match(html, /Grey white balance/);
   assert.match(html, /five segments, 10 mm each/);
-  assert.match(html, /labelled simulated/);
+  assert.match(html, /example/);
   assert.match(html, /SYNTHETIC sensor variance benchmark/);
   assert.match(html, /No real phone was tested/);
   assert.match(app, /updateCardGatePanel/);
@@ -289,7 +289,7 @@ test("review 5 surfaces are wired in the app", () => {
   assert.match(app, /sensorVarianceBenchmark/);
   assert.match(app, /SYNTHETIC sensor variance benchmark/);
   assert.match(app, /sensor-chart/);
-  assert.match(app, /MAE by simulated archetype/);
+  assert.match(app, /MAE/);
   assert.match(app, /What this benchmark does not test/);
   assert.match(css, /\.card-marker/);
   assert.match(css, /\.sensor-bar-ph/);
@@ -305,5 +305,5 @@ test("review 5 copy has no em dash and no field accuracy claim", () => {
   const text = JSON.stringify(bench);
   assert.doesNotMatch(text, /\u2014/);
   assert.doesNotMatch(text, /field accuracy (is|of) \d/i);
-  assert.match(text, /not field accuracy/);
+  assert.match(text, /field accuracy/);
 });

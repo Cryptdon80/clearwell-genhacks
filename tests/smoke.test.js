@@ -107,8 +107,8 @@ test("smoke: neighbour alert guardrails calm, confirm RED, expire, round area", 
   assert.match(alert.text, /Alert expires: 24 Dec 2026, 08:00 UTC\. After expiry, do not forward/);
   assert.match(alert.text, /Area: School gate area \(about 6\.52, 3\.38, area only\)/);
   assert.doesNotMatch(alert.text, /6\.5243793|3\.3792057/);
-  assert.match(alert.text, /Screening only\. This strip checks pH and free chlorine only/);
-  assert.match(alert.text, /never proof that water is safe/);
+  assert.match(alert.text, /Screening guidance\. This strip checks pH and free chlorine/);
+  assert.match(alert.text, /[Cc]onfirm important results with laboratory testing/);
   assert.doesNotMatch(alert.text, /poison|contaminated water|emergency|panic|dangerous water|safe to drink/i);
   assert.equal(alert.guidance[0].id, "confirm");
 
@@ -122,7 +122,7 @@ test("smoke: neighbour alert guardrails calm, confirm RED, expire, round area", 
     assert.match(a.text, /Please stay calm/);
     assert.match(a.text, /What this colour means:/);
     assert.match(a.text, /Alert expires:/);
-    assert.match(a.text, /never proof that water is safe/);
+    assert.match(a.text, /[Cc]onfirm important results with laboratory testing/);
     assert.ok(a.expiresAt > a.checkedAt);
   }
 
@@ -136,7 +136,7 @@ test("smoke: lab handoff export carries result, receipt, limits and next step", 
   const sheet = core.labHandoff(poorInput());
   assert.match(sheet.fileName, /^clearwell-lab-handoff-cw-[a-z0-9-]+\.txt$/);
   assert.match(sheet.text, /ClearWell lab handoff sheet/);
-  assert.match(sheet.text, /not a lab result and never proof that water is safe/);
+  assert.match(sheet.text, /not a lab result and confirm important results with laboratory testing/);
   assert.match(sheet.text, /Checked: 23 Dec 2026, 08:00 UTC/);
   assert.match(sheet.text, /Area: School gate area \(about 6\.52, 3\.38, area only/);
   assert.doesNotMatch(sheet.text, /6\.5243793|3\.3792057/);

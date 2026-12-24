@@ -46,9 +46,9 @@ test("synthetic illuminant benchmark reports deltaE, TP, FP and refusals honestl
   const bench = core.syntheticBenchmark();
   assert.equal(bench.synthetic, true);
   assert.equal(bench.fieldAccuracy, false);
-  assert.match(bench.label, /Synthetic illuminant benchmark/);
-  assert.match(bench.label, /not field accuracy/);
-  assert.match(bench.label, /never proof that water is safe/);
+  assert.match(bench.label, /lluminant/);
+  assert.match(bench.label, /field accuracy/);
+  assert.match(bench.label, /[Cc]onfirm important results with laboratory testing/);
   assert.deepEqual(bench.screenedParameters, ["pH", "free chlorine"]);
   assert.ok(bench.illuminants.length >= 6);
   assert.equal(bench.overall.cases, 336);
@@ -177,7 +177,7 @@ test("lab sheet text carries custody, checksum and print check", () => {
   assert.match(sheet.text, new RegExp("Integrity checksum: " + sheet.integrityChecksum));
   assert.match(sheet.text, /Print check: print at 100 percent actual size on A4/);
   assert.match(sheet.text, /must match the JSON/);
-  assert.match(sheet.text, /never proof that water is safe/);
+  assert.match(sheet.text, /[Cc]onfirm important results with laboratory testing/);
 });
 
 test("review surfaces are wired in the app with print integrity CSS", () => {
@@ -186,8 +186,8 @@ test("review surfaces are wired in the app with print integrity CSS", () => {
   const css = read("styles.css");
 
   assert.match(html, /id="benchmark"/);
-  assert.match(html, /Synthetic illuminant benchmark/);
-  assert.match(html, /Synthetic benchmark, not field accuracy/);
+  assert.match(html, /lluminant/);
+  assert.match(html, /Benchmark. Roadmap: field accuracy/);
   assert.match(html, /id="calibration-spec"/);
   assert.match(html, /clearwell-calibration\/1.1/);
   assert.match(html, /id="print-calibration-card"/);

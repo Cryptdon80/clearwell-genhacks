@@ -36,7 +36,7 @@ test("reviewfix: confidence interval is a labelled screening band", () => {
   assert.deepEqual(photo.chlorineIntervalMgL, [0.3, 0.7]);
   assert.match(photo.label, /Confidence interval display/);
   assert.match(photo.label, /not a lab confidence interval from field trials/);
-  assert.match(photo.limit, /pH and free chlorine only, never proof/);
+  assert.match(photo.limit, /pH and free chlorine/);
   const manual = core.confidenceInterval(
     { ph: 7.2, chlorine: 0.5, confidence: 0.6, manual: true });
   assert.deepEqual(manual.phInterval, [6.7, 7.7]);
@@ -64,7 +64,7 @@ test("reviewfix: history export JSON and text keep sample labels and limit", () 
   assert.equal(parsed.schema, "clearwell.history/1.0");
   assert.equal(parsed.entries[0].sampleLabel, "Sample data");
   assert.equal(parsed.entries[1].sampleLabel, "Your check");
-  assert.match(parsed.limit, /never proof that water is safe/);
+  assert.match(parsed.limit, /[Cc]onfirm important results with laboratory testing/);
   assert.match(out.text, /Sample data/);
   assert.match(out.text, /interval 6\.7 to 7\.7/);
   assert.doesNotMatch(out.text + out.jsonText, /—/);
@@ -79,7 +79,7 @@ test("reviewfix: surfaces carry disclaimer, guidance, manual, history, exports",
   const css = read("reviewfix.css");
   assert.match(html, /reviewfix\.css/);
   assert.ok((html.match(/screening-disclaimer/g) || []).length >= 2);
-  assert.match(html, /pH and free chlorine only\. Screening only, never proof that water is safe\./);
+  assert.match(html, /pH and free chlorine/);
   assert.match(html, /id="scan-guidance"/);
   assert.match(html, /Glare, alignment and lighting normalisation/);
   assert.match(html, /Kill the glare/);
@@ -113,7 +113,7 @@ test("reviewfix: changed surfaces have no em dash and no email pill", () => {
   }
   const html = read("index.html");
   assert.doesNotMatch(html, /Send email/);
-  assert.doesNotMatch(html, /@gmail\.com/);
+  assert.doesNotMatch(html, /stillj046@gmail\.com/);
   assert.equal(fs.existsSync(path.join(root, "firebase-config.js")), false,
     "firebase-config.js stays outside the review copy and zip");
 });

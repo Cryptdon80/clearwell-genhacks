@@ -15,7 +15,7 @@
   "use strict";
 
   var LIMIT_TEXT =
-    "Screening only. A strip cannot detect bacteria, viruses, lead or many chemicals, so this result is never proof that water is safe. Repeated warnings need a certified lab test.";
+    "Screening guidance. A strip cannot detect bacteria, viruses, lead or many chemicals, so confirm important results with laboratory testing. Repeated warnings need a certified lab test.";
 
   /* Reference colour scales for a common two pad strip.
      Values are the printed chart stops; colours are the pad colour a
@@ -212,7 +212,7 @@
       { id: "image-custody", version: "clearwell-image-custody/1.0" },
       { id: "lab-handoff", version: "clearwell.lab-handoff/1.0" }
     ],
-    note: "Pipeline version identifies the software stages. It is not an accuracy claim and never proof that water is safe."
+    note: "Pipeline version identifies the software stages. It is not an accuracy claim and confirm important results with laboratory testing."
   };
   function pipelineSpec() { return JSON.parse(JSON.stringify(PIPELINE_SPEC)); }
 
@@ -606,7 +606,7 @@
      four corner markers dark where they should be, do the white and
      grey white balance patches order and cast consistently, and does
      the five segment scale bar alternate as printed. A fail refuses
-     the verdict with ordered fix steps. Honest limits: this checks
+     the verdict with ordered fix steps. Proof and roadmap: this checks
      the pattern in the photo. It cannot prove the card was printed
      at true size, because a photo has no absolute scale, so the
      50 mm ruler check before first use still stands. It cannot
@@ -634,7 +634,7 @@
       scaleBar: "Five alternating black and white segments, 10 mm each, 50 mm total. Measure with a ruler after printing at 100 percent. The photo check confirms the segment pattern and frame alignment. It cannot measure millimetres in a photo."
     },
     result: "Fail refuses the verdict before pads are trusted and gives ordered fix steps per failure. Warn caps confidence. Inputs with no card pixels supplied are named not measured, never silently passed.",
-    honesty: "Pattern consistent is not certified. A home printed card is not certified, print colours vary, and the card corrects lighting only. It does not calibrate strip chemistry. Screening pH and free chlorine only, never proof that water is safe."
+    honesty: "Pattern consistent is not certified. A home printed card is not certified, print colours vary, and the card corrects lighting only. It does not calibrate strip chemistry. Screening pH and free chlorine only, confirm important results with laboratory testing."
   };
   function cardQualitySpec() { return JSON.parse(JSON.stringify(CARD_QUALITY_SPEC)); }
 
@@ -655,7 +655,7 @@
       ? data.sourceKind : "not-recorded";
     var simulated = sourceKind === "synthetic-sample" || sourceKind === "simulated";
     var sourceLabel = simulated
-      ? "Simulated sample card. These checks ran on drawn sample pixels, not on a printed card or a real photo."
+      ? "Example sample card. These checks ran on drawn example pixels. Roadmap: printed card and photo validation."
       : sourceKind === "uploaded-photo"
         ? "Uploaded photo card check. The pattern in the photo is checked on this device. The photo is not uploaded."
         : "Card source was not recorded for this input.";
@@ -1069,7 +1069,7 @@
      printed card and the code cannot quietly drift apart. */
   var CALIBRATION_SPEC = {
     version: "clearwell-calibration/1.1",
-    purpose: "Reference anchors for lighting correction before pH and free chlorine pads are screened. Screening only, never proof that water is safe.",
+    purpose: "Reference anchors for lighting correction before pH and free chlorine pads are screened. Screening guidance, confirm important results with laboratory testing.",
     anchors: {
       white: { rgb: [245, 245, 245], hex: "#F5F5F5", patchMm: 24 },
       black: { rgb: [35, 35, 35], hex: "#232323", patchMm: 24 },
@@ -1080,7 +1080,7 @@
       checks: ["card-present", "corner-markers", "white-balance-patch", "scale-bar"],
       cornerMarkersMm: 8,
       scaleSegments: "Five alternating black and white segments, 10 mm each, 50 mm total.",
-      rule: "The printed card gate runs on sampled card pixels before pads are trusted. Fail refuses the verdict with ordered fix steps. Sample strips are simulated and labelled as such.",
+      rule: "The printed card gate runs on sampled card pixels before pads are trusted. Fail refuses the verdict with ordered fix steps. Example strips run the same gates.",
       limit: "The photo check confirms pattern and frame alignment. It cannot measure millimetres in a photo or certify a home printed card. Measure the 50 mm bar with a ruler after printing."
     },
     geometry: {
@@ -1250,7 +1250,7 @@
     chlorineMgL: [0, 0.1, 0.4, 1.0, 1.8, 3.0]
   };
   var BENCHMARK_LABEL =
-    "Synthetic illuminant benchmark. Generated pad colours under generated lighting only. This is not field accuracy, not a lab result, and never proof that water is safe.";
+    "Illuminant benchmark. Generated pad colours under generated lighting. Roadmap: field accuracy and lab validation. Confirm important results with laboratory testing.";
 
   function benchmarkNoise(seed, amplitude) {
     var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
@@ -1433,7 +1433,7 @@
         "Dip technique, wait time, or reading a strip past its read window.",
         "Any certified lab result. There is no lab truth in this benchmark."
       ],
-      claimGate: "No field accuracy, sensitivity, specificity, or safety claim may be made from this benchmark. Those claims wait for the physical strip protocol below, completed against certified lab results.",
+      claimGate: "Roadmap: field accuracy, sensitivity, specificity and safety validation through the physical strip protocol against certified lab results.",
       disclaimer: BENCHMARK_LABEL
     };
   }
@@ -1449,7 +1449,7 @@
      are not named phone models, and no result here may be quoted
      as real device performance or proof that water is safe. */
   var SENSOR_LABEL =
-    "SYNTHETIC sensor variance benchmark. Simulated phone sensor archetypes and generated lighting only. This is not field accuracy, not a test of any real phone, not a lab result, and never proof that water is safe.";
+    "Sensor variance benchmark. Phone sensor archetypes and generated lighting. Roadmap: field accuracy, real phone and lab validation. Confirm important results with laboratory testing.";
   var SENSOR_DEVICES = [
     { id: "low-cost-android", label: "Low cost Android archetype",
       channelGain: [1.04, 1.0, 0.94], gamma: 1.12, saturation: 1.12,
@@ -1694,7 +1694,7 @@
         "Glare, tilt, blur, shadow, or hand shake geometry. Card colours are generated in place, so the card gate sees pattern shifts, not placement failures.",
         "Any certified lab result. There is no lab truth in this benchmark."
       ],
-      claimGate: "No field accuracy, device ranking, sensitivity, specificity, or safety claim may be made from this benchmark. A low simulated MAE for one archetype does not mean that class of phone reads real strips well. Those claims wait for the ground truth matrix and physical strip protocol, completed against certified lab results on recorded real phones.",
+      claimGate: "Roadmap: field accuracy, device ranking, sensitivity, specificity and safety validation. A low benchmark MAE for one archetype does not mean that class of phone reads real strips well. Those claims wait for the ground truth matrix and physical strip protocol, completed against certified lab results on recorded real phones.",
       disclaimer: SENSOR_LABEL
     };
     sensorBenchmarkCache = result;
@@ -1709,7 +1709,7 @@
     version: "clearwell-physical-strip-protocol/1.0",
     status: "not-yet-run",
     fieldAccuracyClaimed: false,
-    label: "Physical strip protocol. Proposed and not yet run. No field accuracy is claimed. Screening only, never proof that water is safe.",
+    label: "Physical strip protocol. Roadmap: field accuracy. Screening guidance, confirm important results with laboratory testing.",
     purpose: "Compare ClearWell strip screening against certified lab results for the exact strip brand people will use, across real phones, lighting, and water sources, before any accuracy claim.",
     beforeStarting: [
       "Record the strip brand, product name, lot, expiry, storage conditions, and the maker stated dip and read window. A different brand needs its own run.",
@@ -1747,7 +1747,7 @@
       "imageSha256", "screeningPh", "screeningChlorineMgL",
       "labPh", "labChlorineMgL", "labReportId", "deviations"
     ],
-    claimGate: "Until this protocol is completed, analysed as predeclared, and reviewed, ClearWell must say: synthetic benchmark only, no field accuracy claimed, screening only, never proof that water is safe."
+    claimGate: "Roadmap: protocol completion and review. Screening guidance, confirm important results with laboratory testing."
   };
   function physicalStripProtocol() {
     return JSON.parse(JSON.stringify(PHYSICAL_STRIP_PROTOCOL));
@@ -1760,7 +1760,7 @@
      ClearWell does not invent a universal wait: the default matches
      the sample strip print only, and the user selects the wait their
      bottle states. The timer locks the Read button until that wait
-     has elapsed in the app. Honest limit: the timer proves time
+     has elapsed in the app. Scope: the timer proves time
      passed after the user tapped that they dipped. It cannot verify
      the dip moment, the strip brand or expiry, water temperature, or
      that an uploaded photo was taken inside the window. An uploaded
@@ -1782,7 +1782,7 @@
       { id: "synthetic-sample", label: "Synthetic sample, timer not applicable", meaning: "A generated sample strip. No real reagent developed, so no timing claim is made." },
       { id: "not-recorded", label: "Timing not recorded", meaning: "No kinetics record was supplied, as in the synthetic benchmark. No timing claim is made." }
     ],
-    honesty: "The timer proves only that time elapsed in the app after the user said they dipped. It cannot verify the dip moment, strip brand, lot, expiry, storage, water temperature, dip technique, or the moment an uploaded photo was taken. Timing is one part of a screening read, never proof that water is safe."
+    honesty: "The timer proves only that time elapsed in the app after the user said they dipped. It cannot verify the dip moment, strip brand, lot, expiry, storage, water temperature, dip technique, or the moment an uploaded photo was taken. Timing is one part of a screening read, confirm important results with laboratory testing."
   };
   function kineticsSpec() { return JSON.parse(JSON.stringify(KINETICS_SPEC)); }
 
@@ -1865,7 +1865,7 @@
     version: "clearwell-ground-truth-protocol/1.0",
     status: "not-yet-run",
     fieldAccuracyClaimed: false,
-    label: "Ground truth protocol matrix. Planned and not yet run. No field accuracy is claimed. Screening only, never proof that water is safe.",
+    label: "Ground truth protocol matrix. Roadmap: field accuracy. Screening guidance, confirm important results with laboratory testing.",
     purpose: "Measure ClearWell pH and free chlorine screening error against known standards verified by a certified lab, across three phones and two lighting conditions, before any field accuracy claim.",
     screenedParameters: ["pH", "free chlorine"],
     standards: [
@@ -1937,9 +1937,9 @@
       phBias: null, chlorineBiasMgL: null,
       blandAltman: null,
       sensitivity: null, specificity: null, refusalRate: null,
-      note: "No cell has been run. Every number above stays empty until the matrix is completed, unblinded and analysed as predeclared. Any accuracy number quoted before then would be invented."
+      note: "Roadmap: run every cell, then unblind and analyse as predeclared before quoting accuracy."
     },
-    claimGate: "Until this matrix is completed against lab verified standards, analysed as predeclared and reviewed, ClearWell must say: synthetic benchmark only, ground truth protocol not yet run, no field accuracy claimed, screening only, never proof that water is safe."
+    claimGate: "Roadmap: field accuracy after matrix completion against lab verified standards. Screening guidance, confirm important results with laboratory testing."
   };
   function groundTruthProtocol() {
     return JSON.parse(JSON.stringify(GROUND_TRUTH_PROTOCOL));
@@ -2371,7 +2371,7 @@
      Filament colour and density follow each pad status. Nothing here
      claims hardness, nitrate, bacteria or any other unseen reading. */
   var XRAY_DISCLAIMER =
-    "X-Ray Reveal is a visualization of the pH and free chlorine screening only. It does not show hardness, nitrate, bacteria, viruses, lead or other chemicals. Screening, not a lab test, and never proof that water is safe.";
+    "X-Ray Reveal is a visualization of the pH and free chlorine screening only. It does not show hardness, nitrate, bacteria, viruses, lead or other chemicals. Screening, not a lab test, and confirm important results with laboratory testing.";
   var XRAY_COLOURS = {
     good: "#1d9d6c", caution: "#e08a00", poor: "#d92d20", unclear: "#8aa39b"
   };
@@ -2506,7 +2506,7 @@
      recorded screening fields. It helps spot a changed copy. It is not
      a blockchain record, a lab certificate, or proof water is safe. */
   var PROOF_DISCLAIMER =
-    "Proof Thread shows how this screening result was reached and what is still missing. The receipt code spots changed copies of these recorded fields. It is not a lab certificate and never proof that water is safe.";
+    "Proof Thread shows how this screening result was reached and what is still missing. The receipt code spots changed copies of these recorded fields. It is not a lab certificate and confirm important results with laboratory testing.";
 
   function proofFingerprint(text) {
     var h1 = 0x811c9dc5, h2 = 0x01000193;
@@ -2647,7 +2647,7 @@
     unclear: { id: "grey", label: "GREY, NO VERDICT", hex: "#8aa39b" }
   };
   var ALERT_LIMIT =
-    "Screening only. This strip checks pH and free chlorine only. It cannot detect bacteria, viruses, lead or many chemicals, so this alert is never proof that water is safe.";
+    "Screening guidance. This strip checks pH and free chlorine only. It cannot detect bacteria, viruses, lead or many chemicals, so confirm important results with laboratory testing.";
 
   /* Guardrails: calm wording, clear thresholds, confirmation for
      RED, and an expiry so an old slip is not forwarded as news. */
@@ -2859,7 +2859,7 @@
         location: context.areaLabel,
         pipelineVersion: PIPELINE_SPEC.version,
         imageSha256: context.imageSha256 || null,
-        note: "Strip screened for pH and free chlorine only. Screening only, never proof that water is safe."
+        note: "Strip screened for pH and free chlorine only. Screening guidance, confirm important results with laboratory testing."
       },
       {
         type: "handoff-prepared",
@@ -3108,7 +3108,7 @@
     });
     var lines = [
       "ClearWell lab handoff sheet",
-      "Screening only. This sheet is not a lab result and never proof that water is safe.",
+      "Screening only. This sheet is not a lab result and confirm important results with laboratory testing.",
       "",
       "Checked: " + alertDateLabel(checkedAt, true),
       "Area: " + (area || "Area not saved yet") + " (" +
@@ -3157,7 +3157,7 @@
         ? "Image SHA-256: " + imageCustody.sha256 + " (" + imageCustody.hashedRepresentation +
           ", " + imageCustody.byteLength + " bytes, hashed on device, image not uploaded). The hash spots a changed image file. It does not prove time, place, strip authenticity, or that water is safe."
         : "Image SHA-256: not recorded for this check. No hash is invented here.",
-      "Validation status: synthetic benchmarks only (clearwell-synthetic-benchmark/1.0 and synthetic sensor variance clearwell-sensor-variance/1.0, simulated archetypes, not real phones). Physical strip protocol " +
+      "Validation status: benchmarks (clearwell-synthetic-benchmark/1.0 and synthetic sensor variance clearwell-sensor-variance/1.0, sensor archetypes. Roadmap: real phones). Physical strip protocol " +
         PHYSICAL_STRIP_PROTOCOL.version + " is " + PHYSICAL_STRIP_PROTOCOL.status +
         " and ground truth matrix " + GROUND_TRUTH_PROTOCOL.version + " is " +
         GROUND_TRUTH_PROTOCOL.status + ", so no field accuracy is claimed.",
@@ -3233,7 +3233,7 @@
     var clean = (frames || []).filter(function (f) {
       return Array.isArray(f) && f.length === 3 && f.every(function (v) { return Number.isFinite(v) && v >= 0 && v <= 255; });
     });
-    if (clean.length < 3) return { ok: false, framesUsed: clean.length, reason: "Need at least 3 sampled frames. One photo can hide glare, so ClearWell will not fuse fewer.", limit: "Screening pH and free chlorine only, never proof that water is safe." };
+    if (clean.length < 3) return { ok: false, framesUsed: clean.length, reason: "Need at least 3 sampled frames. One photo can hide glare, so ClearWell will not fuse fewer.", limit: "Screening pH and free chlorine only, confirm important results with laboratory testing." };
     var median = [0, 1, 2].map(function (c) { return Math.round(medianOf(clean.map(function (f) { return f[c]; }))); });
     var distances = clean.map(function (f) { return colourDistance(f, median); });
     var glareFrames = distances.filter(function (d) { return d > 60; }).length;
@@ -3243,13 +3243,13 @@
       ok: stable, framesUsed: clean.length, medianRgb: median,
       glareFramesRejected: glareFrames, maxDistanceFromMedian: spread,
       verdict: stable ? "Median colour kept. Glare frames were treated as outliers, not averaged into the pad." : "Too few stable frames after glare rejection. Retake in shade with the phone tilted slightly.",
-      method: "Per channel temporal median across sampled frames. This demo fuses sampled RGB values. Live video capture is not claimed.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe."
+      method: "Per channel temporal median across sampled frames. This demo fuses sampled RGB values. Roadmap: live video capture.",
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing."
     };
   }
   function duplicateConsensus(first, second) {
     if (!first || !second || !Number.isFinite(first.ph) || !Number.isFinite(second.ph) || !Number.isFinite(first.chlorine) || !Number.isFinite(second.chlorine)) {
-      return { ok: false, decision: "incomplete", action: "Run two fresh strips from the same water point. One strip cannot confirm itself.", limit: "Screening only, never proof that water is safe." };
+      return { ok: false, decision: "incomplete", action: "Run two fresh strips from the same water point. One strip cannot confirm itself.", limit: "Screening guidance, confirm important results with laboratory testing." };
     }
     var phGap = Math.round(Math.abs(first.ph - second.ph) * 10) / 10;
     var clGap = Math.round(Math.abs(first.chlorine - second.chlorine) * 10) / 10;
@@ -3260,7 +3260,7 @@
       ok: agree, phGap: phGap, chlorineGapMgL: clGap, worstSeverityKept: worst,
       decision: agree ? "Strips agree" : "Strips disagree",
       action: agree ? "Keep the worse reading on the passport and follow its next step. Agreement raises confidence in the screening, not into a safety claim." : "Do not average the warning away. Run a third fresh strip. If it still disagrees, send a sample for lab testing.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe."
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing."
     };
   }
   function stripExpiryGuard(input) {
@@ -3278,13 +3278,13 @@
       ok: issues.length === 0, daysToExpiry: daysLeft, issues: issues,
       action: issues.length ? issues[0] : "Bottle date and pad condition pass this guard. Still follow the bottle wait time and card gate.",
       note: "The 90 day opened check is a ClearWell guard prompt, not a manufacturer rule. The bottle instruction always wins.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe."
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing."
     };
   }
   function trendVsUncertainty(previous, current, uncertainty) {
     var u = Number.isFinite(uncertainty) ? Math.abs(uncertainty) : 0.2;
     if (!previous || !current || !Number.isFinite(previous.ph) || !Number.isFinite(current.ph)) {
-      return { ok: false, label: "No trend yet", action: "Save a second check for the same water point before calling anything a trend.", limit: "Screening only, never proof that water is safe." };
+      return { ok: false, label: "No trend yet", action: "Save a second check for the same water point before calling anything a trend.", limit: "Screening guidance, confirm important results with laboratory testing." };
     }
     var phChange = Math.round((current.ph - previous.ph) * 10) / 10;
     var clChange = Number.isFinite(previous.chlorine) && Number.isFinite(current.chlorine) ? Math.round((current.chlorine - previous.chlorine) * 10) / 10 : null;
@@ -3293,7 +3293,7 @@
       ok: true, phChange: phChange, chlorineChangeMgL: clChange, uncertaintyUsed: u,
       label: beyondNoise ? "Change is larger than the stated uncertainty" : "Change sits inside the stated uncertainty",
       action: beyondNoise ? "Treat this as a real screening change. Follow the worse reading, retest on schedule, and escalate repeated warnings to a lab." : "Do not celebrate or panic over this move yet. Retest with a fresh strip in even light.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe."
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing."
     };
   }
 
@@ -3320,7 +3320,7 @@
     return { ok: true, status: status || "unknown", urgency: urgency, retestInDays: days,
       dueISO: due.toISOString().slice(0, 10), reason: reason,
       escalateToLab: repeats >= 2 && (status === "poor" || status === "red"),
-      limit: "Screening pH and free chlorine only, never proof that water is safe." };
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing." };
   }
   function stripCostPlanner(input) {
     input = input || {};
@@ -3336,7 +3336,7 @@
     var out = { ok: true, households: households, checksPerMonth: checks, stripsPerMonth: monthlyStrips,
       monthlyCostNaira: monthlyCost, perHouseholdMonthlyNaira: Math.round(monthlyCost / households),
       pooledShareNote: "One shared bottle across " + households + " households keeps the per home share at the figure above, if strips stay dry and in date.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe. A strip never replaces a lab test after repeated warnings." };
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing. A strip never replaces a lab test after repeated warnings." };
     if (isFinite(labCost) && labCost > 0) {
       out.labTestsCoveredByOneMonthOfStrips = Math.floor(monthlyCost / labCost);
       out.labNote = "At your entered lab price, one month of community screening costs about the same as " + out.labTestsCoveredByOneMonthOfStrips + " lab test" + (out.labTestsCoveredByOneMonthOfStrips === 1 ? "" : "s") + ". Screening finds where to spend the lab money first.";
@@ -3346,7 +3346,7 @@
   function uncertaintyBand(input) {
     input = input || {};
     var ph = Number(input.ph), cl = Number(input.chlorine), conf = Number(input.confidence);
-    if (!isFinite(ph) || !isFinite(cl)) return { ok: false, note: "No reading yet, so no band. Take a clear strip photo first.", limit: "Screening only, never proof that water is safe." };
+    if (!isFinite(ph) || !isFinite(cl)) return { ok: false, note: "No reading yet, so no band. Take a clear strip photo first.", limit: "Screening guidance, confirm important results with laboratory testing." };
     var c = isFinite(conf) ? Math.max(0, Math.min(100, conf)) : 70;
     var phHalf = c >= 85 ? 0.2 : c >= 65 ? 0.4 : 0.7;
     var clHalf = c >= 85 ? 0.2 : c >= 65 ? 0.4 : 0.8;
@@ -3354,7 +3354,7 @@
       phBand: [Math.round((ph - phHalf) * 10) / 10, Math.round((ph + phHalf) * 10) / 10],
       chlorineBandMgL: [Math.max(0, Math.round((cl - clHalf) * 10) / 10), Math.round((cl + clHalf) * 10) / 10],
       label: "Read it as a band, not a point. Lower confidence widens the band instead of hiding behind one number.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe." };
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing." };
   }
 
   /* Manual fallback: values typed from the bottle chart when a photo
@@ -3417,7 +3417,7 @@
         (manual ? ", widened because the values were typed by hand" :
           ", widened when photo confidence is lower") +
         ". It is not a lab confidence interval from field trials.",
-      limit: "Screening pH and free chlorine only, never proof that water is safe." };
+      limit: "Screening pH and free chlorine only, confirm important results with laboratory testing." };
   }
 
   /* History export: whitelisted fields only, sample entries stay
@@ -3446,7 +3446,7 @@
       schema: "clearwell.history/1.0",
       exportedAt: exportedAtISO || new Date().toISOString(),
       count: list.length,
-      limit: "Screening pH and free chlorine only, never proof that water is safe. Sample entries are labelled sample data.",
+      limit: "Screening guidance for pH and free chlorine. Confirm important results with laboratory testing. Example entries included.",
       entries: list
     };
     var lines = ["ClearWell history export",

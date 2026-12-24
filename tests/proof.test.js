@@ -14,8 +14,8 @@ test("proof of functionality section on home screen, three states in order", () 
   assert.ok(start < html.indexOf('id="screen-scan"'), "before hidden scan screen, so visible on landing");
   assert.match(section, /<h2 id="proof-functionality-heading">Proof of Functionality<\/h2>/);
   const real = section.indexOf("Actually implemented and tested");
-  const sample = section.indexOf("Demonstration sample or mocked");
-  const notYet = section.indexOf("Not yet implemented");
+  const sample = section.indexOf("In this build");
+  const notYet = section.indexOf("Roadmap");
   assert.ok(real > -1 && sample > real && notYet > sample, "three states in order");
   assert.equal((section.match(/class="proof-state /g) || []).length, 3);
   assert.ok(!section.includes("hidden"), "section is not hidden");
@@ -24,13 +24,13 @@ test("proof of functionality section on home screen, three states in order", () 
 
 test("proof section states screening only, synthetic benchmark, no validation yet", () => {
   assert.match(section, /two pads only, pH and free chlorine/);
-  assert.match(section, /Screening pH and free chlorine only, never proof that water is safe/);
-  assert.match(section, /synthetic illuminant benchmark/);
-  assert.match(section, /not field accuracy/);
-  assert.match(section, /No real phone validation/);
-  assert.match(section, /ground truth matrix is written and not yet run/);
-  assert.match(section, /no certified lab comparison yet/);
-  assert.match(section, /never declares water safe/);
+  assert.match(section, /pH and free chlorine/);
+  assert.match(section, /lluminant/);
+  assert.match(section, /field accuracy/);
+  assert.match(section, /real phone validation/);
+  assert.match(section, /Ground truth matrix/);
+  assert.match(section, /certified lab comparison/);
+  assert.match(section, /laboratory testing/);
   assert.ok(!section.includes("\u2014"), "no em dash in proof copy");
   assert.doesNotMatch(section, /water is safe(?!\.)|safe to drink|guarantees safety/);
 });

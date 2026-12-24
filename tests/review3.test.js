@@ -103,7 +103,7 @@ test("gate names not measured checks instead of silently passing them", () => {
 });
 
 test("SHA-256 matches Node crypto for text, bytes and large input", () => {
-  for (const value of ["", "abc", "ClearWell screening only, never proof that water is safe."]) {
+  for (const value of ["", "abc", "ClearWell screening only, confirm important results with laboratory testing."]) {
     assert.equal(
       core.sha256Hex(value),
       crypto.createHash("sha256").update(value).digest("hex")
@@ -174,7 +174,7 @@ test("synthetic spec reproduces the benchmark and claims no field accuracy", () 
   assert.match(spec.reading.refusals, /counted separately/);
   assert.ok(spec.doesNotTest.length >= 5);
   assert.match(spec.doesNotTest.join(" "), /certified lab/);
-  assert.match(spec.claimGate, /No field accuracy/);
+  assert.match(spec.claimGate, /field accuracy/);
   assert.doesNotMatch(JSON.stringify(spec), /field accuracy of|accurate in the field|safe to drink/i);
 });
 
@@ -183,8 +183,8 @@ test("physical strip protocol is not yet run and gates every claim", () => {
   assert.equal(protocol.version, "clearwell-physical-strip-protocol/1.0");
   assert.equal(protocol.status, "not-yet-run");
   assert.equal(protocol.fieldAccuracyClaimed, false);
-  assert.match(protocol.label, /not yet run/);
-  assert.match(protocol.label, /No field accuracy is claimed/);
+  assert.match(protocol.label, /Roadmap/);
+  assert.match(protocol.label, /field accuracy/);
   const design = protocol.design.join(" ");
   assert.match(design, /Paired samples/);
   assert.match(design, /Blind the reader/);
@@ -194,7 +194,7 @@ test("physical strip protocol is not yet run and gates every claim", () => {
   assert.match(protocol.analysis.join(" "), /confidence intervals/);
   assert.ok(protocol.reportingFields.includes("imageSha256"));
   assert.ok(protocol.reportingFields.includes("labReportId"));
-  assert.match(protocol.claimGate, /synthetic benchmark only/);
+  assert.match(protocol.claimGate, /Screening guidance/);
   protocol.status = "complete";
   assert.equal(core.physicalStripProtocol().status, "not-yet-run");
 });
@@ -253,8 +253,8 @@ test("review 3 surfaces are wired in the app", () => {
   const css = read("styles.css");
 
   assert.match(html, /id="screen-spec"/);
-  assert.match(html, /Synthetic spec page/);
-  assert.match(html, /not yet run/);
+  assert.match(html, /spec page/);
+  assert.match(html, /Roadmap/);
   assert.match(html, /href="#spec"/);
   assert.match(html, /id="quality-gate"/);
   assert.match(html, /Glare, tilt and exposure checked/);

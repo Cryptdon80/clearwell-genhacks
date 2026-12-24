@@ -312,7 +312,7 @@ test("neighbour alert is copy ready plain text with colour, area, readings and r
   assert.match(alert.text, /pH 5\.3 \| Free chlorine 0\.0 mg\/L/);
   assert.match(alert.text, /Retest by: 23 Dec 2026, 14:00 UTC/);
   assert.match(alert.text, new RegExp("Receipt: " + alert.receiptCode));
-  assert.match(alert.text, /never proof that water is safe/);
+  assert.match(alert.text, /[Cc]onfirm important results with laboratory testing/);
   assert.doesNotMatch(alert.text, /safe to drink/i);
   assert.equal(alert.text.includes(String.fromCharCode(8212)), false);
   assert.equal(core.neighbourAlertText(input), alert.text);

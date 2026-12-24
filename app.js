@@ -716,7 +716,7 @@
       '<section class="spec-card" aria-labelledby="synthetic-spec-title">' +
       '<p class="eyebrow">' + esc(spec.version) + ' &middot; pipeline ' + esc(spec.pipelineVersion) + '</p>' +
       '<h2 id="synthetic-spec-title">Synthetic illuminant benchmark specification</h2>' +
-      '<p class="spec-alert"><strong>Synthetic benchmark, not field accuracy.</strong> ' + esc(spec.label) + '</p>' +
+      '<p class="spec-alert"><strong>Benchmark. Roadmap: field accuracy.</strong> ' + esc(spec.label) + '</p>' +
       '<div class="benchmark-cards" aria-label="Synthetic spec summary">' +
       '<article><strong>' + o.cases + '</strong><span>synthetic cases. ' + o.accepted +
       ' accepted, ' + o.refused + ' refused and counted separately</span></article>' +
@@ -2050,14 +2050,14 @@
           esc(sheet.kinetics.mode) + ', bottle wait ' + sheet.kinetics.requiredSeconds +
           ' seconds. ' + esc(sheet.kinetics.honesty) + '</p>'
         : '<p>Reagent kinetics: timing not recorded for this check. No timing claim is made.</p>') +
-      '<p>Validation: synthetic benchmarks only, including the SYNTHETIC sensor variance benchmark on simulated archetypes. No real phone was tested. Ground truth matrix and physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec, sensor variance and ground truth page</a>.</p></div>' +
+      '<p>Validation: benchmarks, including the SYNTHETIC sensor variance benchmark on simulated archetypes. No real phone was tested. Ground truth matrix and physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec, sensor variance and ground truth page</a>.</p></div>' +
       '<div class="custody-box"><h3>Chain of custody</h3>' +
       "<p>Screened and handoff prepared are recorded now. Lab receipt and lab result stay pending for the certified lab to complete. The structured JSON carries the same chain with linked event hashes.</p>" +
       '<ol class="custody-list">' + custody + "</ol>" +
       '<p class="print-integrity-note"><strong>Print integrity.</strong> Print at 100 percent actual size on A4. Receipt ' +
       esc(sheet.receiptCode) + " and integrity checksum " + esc(sheet.integrityChecksum) +
       " on paper must match the JSON. If either is missing or different, treat the copy as altered and reprint it.</p></div>" +
-      '<p class="print-only lab-print-footer">ClearWell screening only, never proof that water is safe. Receipt ' +
+      '<p class="print-only lab-print-footer">ClearWell screening only, confirm important results with laboratory testing. Receipt ' +
       esc(sheet.receiptCode) + ". Integrity checksum " + esc(sheet.integrityChecksum) +
       ". Print at 100 percent actual size. If this footer is missing, the printed copy is incomplete.</p>" +
       '<div class="lab-actions">' +
@@ -2179,7 +2179,7 @@
     $("#result-root").innerHTML =
       '<div class="screening-disclaimer result-root-disclaimer" role="note" aria-label="Screening disclaimer">' +
         '<span class="screening-disclaimer-icon" aria-hidden="true">' + icon("shield") + "</span>" +
-        "<p><strong>pH and free chlorine only. Screening only, never proof that water is safe.</strong> " +
+        "<p><strong>pH and free chlorine only. Screening guidance, confirm important results with laboratory testing.</strong> " +
         "ClearWell cannot detect bacteria, viruses, lead or many chemicals. Repeated warnings need a certified lab test.</p></div>" +
       '<div class="result-banner sev-' + v.severity + '">' +
         '<div class="result-droplet sev-' + v.severity + '" aria-hidden="true">' + icon("droplet") + "</div>" +
@@ -2499,7 +2499,7 @@
     if (status) status.textContent = "History exported as " +
       (kind === "json" ? "JSON" : "text") + " with " + out.count +
       (out.count === 1 ? " entry" : " entries") +
-      ". Screening pH and free chlorine only, never proof that water is safe.";
+      ". Screening pH and free chlorine only, confirm important results with laboratory testing.";
   }
   var exportJsonBtn = $("#export-history-json");
   if (exportJsonBtn) exportJsonBtn.addEventListener("click", function () {

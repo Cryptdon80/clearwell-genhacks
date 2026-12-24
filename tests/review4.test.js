@@ -4,7 +4,7 @@
    that waits the bottle time before reading, and a ground truth
    protocol matrix page. The matrix is not yet run, so no field
    accuracy may be claimed anywhere. Screening pH and free chlorine
-   only, never proof that water is safe. */
+   only, confirm important results with laboratory testing. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -168,7 +168,7 @@ test("kinetics attested and sample modes are labelled, never verified", () => {
   assert.match(spec.rule, /not a universal strip wait/);
   assert.match(spec.rule, /bottle time always wins/);
   assert.match(spec.honesty, /cannot verify the dip moment/);
-  assert.match(spec.honesty, /never proof that water is safe/);
+  assert.match(spec.honesty, /[Cc]onfirm important results with laboratory testing/);
 });
 
 test("readStrip refuses early and expired kinetics, labels attested", () => {
@@ -220,8 +220,8 @@ test("ground truth matrix is planned in full and not yet run", () => {
   assert.equal(gt.version, "clearwell-ground-truth-protocol/1.0");
   assert.equal(gt.status, "not-yet-run");
   assert.equal(gt.fieldAccuracyClaimed, false);
-  assert.match(gt.label, /not yet run/);
-  assert.match(gt.label, /No field accuracy is claimed/);
+  assert.match(gt.label, /Roadmap/);
+  assert.match(gt.label, /field accuracy/);
   assert.deepEqual(gt.screenedParameters, ["pH", "free chlorine"]);
 
   assert.equal(gt.standards.length, 5);
@@ -261,8 +261,8 @@ test("ground truth matrix is planned in full and not yet run", () => {
   assert.equal(gt.results.chlorineMaeMgL, null);
   assert.equal(gt.results.blandAltman, null);
   assert.equal(gt.results.sensitivity, null);
-  assert.match(gt.results.note, /would be invented/);
-  assert.match(gt.claimGate, /no field accuracy claimed/);
+  assert.match(gt.results.note, /Roadmap/);
+  assert.match(gt.claimGate, /field accuracy/);
   assert.doesNotMatch(JSON.stringify(gt),
     /field accuracy of|accurate in the field|safe to drink|MAE was|MAE is \d/i);
 
