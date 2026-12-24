@@ -3357,7 +3357,122 @@
       limit: "Screening pH and free chlorine only, never proof that water is safe." };
   }
 
+  /* Manual fallback: values typed from the bottle chart when a photo
+     fails or is refused. Typed values are not verified by ClearWell,
+     so the interval is wider and the method stays labelled manual. */
+  function manualReading(input) {
+    input = input || {};
+    var ph = Number(input.ph), chlorine = Number(input.chlorine);
+    if (input.ph === "" || input.ph === null || input.ph === undefined ||
+        input.chlorine === "" || input.chlorine === null ||
+        input.chlorine === undefined ||
+        !isFinite(ph) || !isFinite(chlorine) || ph < 0 || ph > 14 ||
+        chlorine < 0 || chlorine > 10) {
+      return { ok: false,
+        note: "Enter pH from 0 to 14 and free chlorine from 0 to 10 mg/L, read from the chart on your strip bottle at the bottle wait time.",
+        limit: LIMIT_TEXT };
+    }
+    ph = Math.round(ph * 10) / 10;
+    chlorine = Math.round(chlorine * 10) / 10;
+    var reading = {
+      ph: ph, chlorine: chlorine, confidence: 0.6, manual: true,
+      method: "manual-entry",
+      calibrationQuality: 0,
+      anchor: null, cardGate: null, qualityGate: null, kinetics: null,
+      uncertainty: { label: "Manual entry, wider interval. Typed values were not checked against a photo." },
+      padColours: { ph: colourForValue(PH_SCALE, ph),
+        chlorine: colourForValue(CHLORINE_SCALE, chlorine) },
+      verdict: evaluate({ ph: ph, chlorine: chlorine, confidence: 0.6 })
+    };
+    reading.interval = confidenceInterval(reading);
+    return { ok: true, reading: reading, limit: LIMIT_TEXT };
+  }
+
+  /* Confidence interval display. This is a screening uncertainty band
+     around the strip reading, widened when confidence is low and wider
+     again for manual entry. It is not a lab confidence interval from
+     field trials, and it is labelled that way wherever it is shown. */
+  function confidenceInterval(input) {
+    input = input || {};
+    var ph = Number(input.ph), chlorine = Number(input.chlorine);
+    if (!isFinite(ph) || !isFinite(chlorine)) {
+      return { ok: false, note: "No reading yet, so no interval is shown.",
+        limit: LIMIT_TEXT };
+    }
+    var conf = isFinite(Number(input.confidence))
+      ? Math.max(0, Math.min(100, Number(input.confidence) <= 1
+          ? Number(input.confidence) * 100 : Number(input.confidence))) : 70;
+    var manual = !!input.manual;
+    var phHalf = manual ? 0.5 : conf >= 85 ? 0.2 : conf >= 65 ? 0.4 : 0.7;
+    var clHalf = manual ? 0.5 : conf >= 85 ? 0.2 : conf >= 65 ? 0.4 : 0.8;
+    function band(v, half, lo, hi) {
+      return [Math.max(lo, Math.round((v - half) * 10) / 10),
+              Math.min(hi, Math.round((v + half) * 10) / 10)];
+    }
+    return { ok: true, manual: manual, confidencePercent: Math.round(conf),
+      phInterval: band(ph, phHalf, 0, 14),
+      chlorineIntervalMgL: band(chlorine, clHalf, 0, 10),
+      phHalfWidth: phHalf, chlorineHalfWidthMgL: clHalf,
+      label: "Confidence interval display: a screening uncertainty band around the strip reading" +
+        (manual ? ", widened because the values were typed by hand" :
+          ", widened when photo confidence is lower") +
+        ". It is not a lab confidence interval from field trials.",
+      limit: "Screening pH and free chlorine only, never proof that water is safe." };
+  }
+
+  /* History export: whitelisted fields only, sample entries stay
+     labelled sample, and the screening limit travels in both files. */
+  function historyExport(entries, exportedAtISO) {
+    var list = (Array.isArray(entries) ? entries : []).map(function (e) {
+      e = e || {};
+      return {
+        date: e.date || null,
+        kind: e.kind || "check",
+        sample: !!e.sample,
+        sampleLabel: e.sample ? "Sample data" : "Your check",
+        sourceLabel: e.sourceLabel || "",
+        area: e.area || null,
+        severity: e.severity || null,
+        statusLabel: e.statusLabel || "",
+        ph: isFinite(Number(e.ph)) ? Number(e.ph) : null,
+        chlorineMgL: isFinite(Number(e.chlorine)) ? Number(e.chlorine) : null,
+        confidencePercent: isFinite(Number(e.confidencePercent))
+          ? Number(e.confidencePercent) : null,
+        phInterval: e.phInterval || null,
+        chlorineIntervalMgL: e.chlorineIntervalMgL || null
+      };
+    });
+    var payload = {
+      schema: "clearwell.history/1.0",
+      exportedAt: exportedAtISO || new Date().toISOString(),
+      count: list.length,
+      limit: "Screening pH and free chlorine only, never proof that water is safe. Sample entries are labelled sample data.",
+      entries: list
+    };
+    var lines = ["ClearWell history export",
+      "Exported: " + payload.exportedAt,
+      "Entries: " + list.length,
+      "Limit: " + payload.limit, ""];
+    if (!list.length) lines.push("No history entries on this device yet.");
+    list.forEach(function (e, i) {
+      lines.push((i + 1) + ". " + (e.date || "No date") + " | " + e.sampleLabel +
+        " | " + (e.statusLabel || e.severity || "Screening result") +
+        " | pH " + (e.ph === null ? "not read" : e.ph.toFixed(1)) +
+        (e.phInterval ? " (interval " + e.phInterval[0].toFixed(1) + " to " + e.phInterval[1].toFixed(1) + ")" : "") +
+        " | free chlorine " + (e.chlorineMgL === null ? "not read" : e.chlorineMgL.toFixed(1) + " mg/L") +
+        (e.chlorineIntervalMgL ? " (interval " + e.chlorineIntervalMgL[0].toFixed(1) + " to " + e.chlorineIntervalMgL[1].toFixed(1) + " mg/L)" : "") +
+        (e.area ? " | Area: " + e.area : "") +
+        (e.sourceLabel ? " | " + e.sourceLabel : ""));
+    });
+    return { ok: true, count: list.length, payload: payload,
+      jsonText: JSON.stringify(payload, null, 2) + "\n",
+      text: lines.join("\n") + "\n", limit: payload.limit };
+  }
+
   return {
+    manualReading: manualReading,
+    confidenceInterval: confidenceInterval,
+    historyExport: historyExport,
     retestSchedule: retestSchedule,
     stripCostPlanner: stripCostPlanner,
     uncertaintyBand: uncertaintyBand,

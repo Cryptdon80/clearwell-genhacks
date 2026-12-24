@@ -170,6 +170,8 @@
   ];
 
   var STORAGE_KEY = "clearwell.checks.v1";
+  var HISTORY_KEY = "clearwell.history.v1";
+  var LAST_RESULT_KEY = "clearwell.last-result.v1";
   var CONFIRM_KEY = "clearwell.confirmations.v1";
   var CONFIRMED_KEY = "clearwell.confirmed-by-me.v1";
   var state = {
@@ -198,6 +200,101 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ }
   }
   function allChecks() { return loadSaved().concat(SEEDED); }
+
+  /* Offline persistence: history and the last result live in
+     localStorage on this device only, so they survive a reload with
+     no network. Sample runs stay labelled sample in history. */
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(HISTORY_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function storeHistory(list) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30))); }
+    catch (e) { /* private mode or quota: history simply does not persist */ }
+  }
+  function persistLastResult() {
+    try {
+      if (state.lastResult) {
+        localStorage.setItem(LAST_RESULT_KEY, JSON.stringify(state.lastResult));
+      }
+    } catch (e) { /* private mode */ }
+  }
+  function restoreLastResult() {
+    try {
+      var raw = localStorage.getItem(LAST_RESULT_KEY);
+      var saved = raw ? JSON.parse(raw) : null;
+      if (saved && saved.reading && saved.reading.verdict &&
+          saved.reading.padColours) {
+        state.lastResult = saved;
+      }
+    } catch (e) { /* corrupted storage is ignored, never guessed */ }
+  }
+  function recordHistory(result) {
+    if (!result || !result.reading || !result.reading.verdict) return;
+    var reading = result.reading, v = reading.verdict;
+    var unclear = v.severity === "unclear";
+    var interval = unclear ? null : core.confidenceInterval(reading);
+    var kind = reading.manual ? "manual"
+      : /sample/i.test(result.sourceLabel || "") ? "sample" : "photo";
+    var entry = {
+      id: "h" + Date.parse(result.date || "") + "-" + kind,
+      date: result.date, kind: kind, sample: kind === "sample",
+      sourceLabel: result.sourceLabel || "", area: result.area || null,
+      severity: v.severity, statusLabel: v.statusLabel,
+      ph: unclear ? null : reading.ph,
+      chlorine: unclear ? null : reading.chlorine,
+      confidencePercent: Math.round(reading.confidence * 100),
+      phInterval: interval && interval.ok ? interval.phInterval : null,
+      chlorineIntervalMgL: interval && interval.ok
+        ? interval.chlorineIntervalMgL : null,
+      snapshot: result
+    };
+    var list = loadHistory().filter(function (e) {
+      return !(e.date === entry.date && e.sourceLabel === entry.sourceLabel);
+    });
+    list.unshift(entry);
+    storeHistory(list);
+    persistLastResult();
+    renderHistory();
+  }
+  function renderHistory() {
+    var root = $("#history-list");
+    if (!root) return;
+    var list = loadHistory();
+    if (!list.length) {
+      root.innerHTML = '<p class="history-list-empty">No history yet. Run a sample strip, a photo check or a manual entry and it will be kept here on this device, labelled sample where it is sample data.</p>';
+      return;
+    }
+    root.innerHTML = list.map(function (e) {
+      var tag = e.sample
+        ? '<span class="tag tag-sample">Sample data</span>'
+        : e.kind === "manual"
+          ? '<span class="tag tag-yours">Manual entry</span>'
+          : '<span class="tag tag-yours">Your check</span>';
+      var values = e.ph === null || e.ph === undefined
+        ? "Not read. Photo refused, no number invented."
+        : "pH " + Number(e.ph).toFixed(1) +
+          (e.phInterval ? " (interval " + e.phInterval[0].toFixed(1) +
+            " to " + e.phInterval[1].toFixed(1) + ")" : "") +
+          " &middot; free chlorine " + Number(e.chlorine).toFixed(1) + " mg/L" +
+          (e.chlorineIntervalMgL ? " (interval " +
+            e.chlorineIntervalMgL[0].toFixed(1) + " to " +
+            e.chlorineIntervalMgL[1].toFixed(1) + " mg/L)" : "");
+      return '<article class="history-item"><span class="dot ' +
+        severityDot(e.severity) + '"></span>' +
+        '<div class="history-item-body"><strong>' +
+        esc(e.statusLabel || severityWord(e.severity)) + tag + "</strong>" +
+        "<small>" + values + "</small>" +
+        "<small>" + esc(e.sourceLabel || "") +
+        (e.area ? " &middot; " + esc(e.area) : "") +
+        " &middot; " + fmtDate(e.date) + "</small></div>" +
+        '<button class="btn btn-ghost history-view-btn" type="button" data-history-view="' +
+        esc(e.id) + '">View</button></article>';
+    }).join("");
+  }
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -940,6 +1037,7 @@
       savedId: null
     };
     state.retested = false;
+    recordHistory(state.lastResult);
     renderResult();
     if (location.hash !== "#result") location.hash = "#result";
     else route();
@@ -1732,6 +1830,7 @@
         savedId: null
       };
       state.retested = false;
+      recordHistory(state.lastResult);
       setProgress(3);
       state.reading = false;
       refreshKineticsUI();
@@ -1741,6 +1840,34 @@
       if (state.imageCustodyPromise) state.imageCustodyPromise.then(finish, finish);
       else finish();
     }, reduceMotion ? 30 : 1080);
+  });
+
+  /* Manual fallback: typed bottle chart values when a photo fails.
+     Labelled manual everywhere, wider interval, never verified. */
+  var manualForm = $("#manual-form");
+  if (manualForm) manualForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var outcome = core.manualReading({
+      ph: $("#manual-ph").value,
+      chlorine: $("#manual-chlorine").value
+    });
+    var errorEl = $("#manual-error");
+    if (!outcome.ok) {
+      if (errorEl) errorEl.textContent = outcome.note;
+      return;
+    }
+    if (errorEl) errorEl.textContent = "";
+    state.lastResult = {
+      reading: outcome.reading,
+      imageCustody: null,
+      sourceLabel: "Manual entry from bottle chart (photo fallback)",
+      date: new Date().toISOString(),
+      savedId: null
+    };
+    state.retested = false;
+    recordHistory(state.lastResult);
+    renderResult();
+    location.hash = "#result";
   });
 
   /* ---------- Result ---------- */
@@ -2005,6 +2132,28 @@
     var reading = r.reading, v = reading.verdict;
     var confPct = Math.round(reading.confidence * 100);
     var unclear = v.severity === "unclear";
+    var interval = unclear ? null : core.confidenceInterval(reading);
+    var intervalHtml = unclear
+      ? '<section class="interval-card" id="confidence-interval" aria-labelledby="interval-title">' +
+        '<h2 id="interval-title">Confidence interval</h2>' +
+        "<p>No interval is shown for a refused photo. ClearWell will not put a band around a number it did not read. Retake the photo, or use the manual fallback on the scan screen and type the bottle chart values.</p>" +
+        '<button class="btn btn-primary" id="result-manual-btn" type="button">Enter pH and chlorine by hand</button></section>'
+      : '<section class="interval-card" id="confidence-interval" aria-labelledby="interval-title">' +
+        '<h2 id="interval-title">Confidence interval</h2>' +
+        "<p>" + esc(interval.label) + "</p>" +
+        '<div class="interval-rows">' +
+        '<div class="interval-row"><strong>pH</strong>' +
+        '<span class="interval-range">' + interval.phInterval[0].toFixed(1) +
+        " to " + interval.phInterval[1].toFixed(1) + "</span>" +
+        "<small>Reading " + reading.ph.toFixed(1) + ", plus or minus " +
+        interval.phHalfWidth.toFixed(1) + "</small></div>" +
+        '<div class="interval-row"><strong>Free chlorine</strong>' +
+        '<span class="interval-range">' + interval.chlorineIntervalMgL[0].toFixed(1) +
+        " to " + interval.chlorineIntervalMgL[1].toFixed(1) + " mg/L</span>" +
+        "<small>Reading " + reading.chlorine.toFixed(1) +
+        " mg/L, plus or minus " + interval.chlorineHalfWidthMgL.toFixed(1) +
+        " mg/L</small></div></div>" +
+        "<p>" + esc(interval.limit) + "</p></section>";
 
     var saveBlock = unclear
       ? '<div class="save-card"><h2>Why no result?</h2>' +
@@ -2028,6 +2177,10 @@
         '<p class="saved-note" id="saved-note" aria-live="polite"></p></div>';
 
     $("#result-root").innerHTML =
+      '<div class="screening-disclaimer result-root-disclaimer" role="note" aria-label="Screening disclaimer">' +
+        '<span class="screening-disclaimer-icon" aria-hidden="true">' + icon("shield") + "</span>" +
+        "<p><strong>pH and free chlorine only. Screening only, never proof that water is safe.</strong> " +
+        "ClearWell cannot detect bacteria, viruses, lead or many chemicals. Repeated warnings need a certified lab test.</p></div>" +
       '<div class="result-banner sev-' + v.severity + '">' +
         '<div class="result-droplet sev-' + v.severity + '" aria-hidden="true">' + icon("droplet") + "</div>" +
         '<p class="result-kicker">Screening result</p>' +
@@ -2056,10 +2209,13 @@
           '<span class="scale-track" style="background:' + scaleGradient(core.CHLORINE_SCALE) + '">' +
           '<span class="scale-marker" style="left:' + scalePosition(core.CHLORINE_SCALE, reading.chlorine) + '%"></span></span></div>' +
         "</article>" +
-        '<article class="reading-card"><h2>Photo confidence</h2>' +
+        '<article class="reading-card"><h2>' +
+          (reading.manual ? "Entry confidence" : "Photo confidence") + "</h2>" +
           '<p class="reading-value">' + confPct + "<small>%</small></p>" +
           '<p class="reading-note">' +
-            (unclear
+            (reading.manual
+              ? "Typed from the bottle chart by hand, not read from a photo and not verified by ClearWell. The confidence interval below is wider for that reason."
+              : unclear
               ? "Below the 55% floor, so ClearWell refuses to judge this photo. " +
                 (reading.anchor ? esc(reading.anchor.label) + " Lighting: " + esc(reading.anchor.lighting) + "." : "")
               : (reading.anchor ? esc(reading.anchor.label) + " Lighting: " + esc(reading.anchor.lighting) + ". " : "") +
@@ -2070,6 +2226,8 @@
           '" style="width:' + confPct + '%"></div></div>' +
         "</article>" +
       "</div>" +
+
+      intervalHtml +
 
       '<div class="action-card"><h2>Do this next</h2>' +
         '<p class="action-text">' + esc(v.action) + "</p>" +
@@ -2102,6 +2260,17 @@
     wireXray(reading);
     wireReel(reading, r.sourceLabel);
     wireLabHandoff(r);
+    var manualBtn = $("#result-manual-btn");
+    if (manualBtn) manualBtn.addEventListener("click", function () {
+      location.hash = "#scan";
+      setTimeout(function () {
+        var panel = $("#manual-fallback");
+        if (panel) panel.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        var phInput = $("#manual-ph");
+        if (phInput) phInput.focus({ preventScroll: true });
+      }, reduceMotion ? 60 : 160);
+    });
 
     var voiceBtn = $("#voice-result");
     if (voiceBtn) voiceBtn.addEventListener("click", function () {
@@ -2196,6 +2365,7 @@
         r.area = area;
         r.sourceType = check.source;
         state.passportArea = area;
+        recordHistory(r);
         renderResult();
         var savedBtn = $("#save-btn");
         if (savedBtn) { savedBtn.disabled = true; savedBtn.textContent = "Saved"; }
@@ -2292,6 +2462,7 @@
         "</div></article>";
     }).join("");
     renderPassport();
+    renderHistory();
   }
 
   /* Seeded checks carry a fixed area position. A check the user just
@@ -2312,6 +2483,55 @@
     storeSaved([]);
     if (state.lastResult) state.lastResult.savedId = null;
     renderMap();
+  });
+
+  /* History exports and restore. Files download on this device and
+     carry the screening limit and sample labels with them. */
+  function exportHistory(kind) {
+    var out = core.historyExport(loadHistory(), new Date().toISOString());
+    if (kind === "json") {
+      downloadText("clearwell-history.json", out.jsonText,
+        "application/json;charset=utf-8");
+    } else {
+      downloadText("clearwell-history.txt", out.text);
+    }
+    var status = $("#history-status");
+    if (status) status.textContent = "History exported as " +
+      (kind === "json" ? "JSON" : "text") + " with " + out.count +
+      (out.count === 1 ? " entry" : " entries") +
+      ". Screening pH and free chlorine only, never proof that water is safe.";
+  }
+  var exportJsonBtn = $("#export-history-json");
+  if (exportJsonBtn) exportJsonBtn.addEventListener("click", function () {
+    exportHistory("json");
+  });
+  var exportTextBtn = $("#export-history-text");
+  if (exportTextBtn) exportTextBtn.addEventListener("click", function () {
+    exportHistory("text");
+  });
+  var clearHistoryBtn = $("#clear-history");
+  if (clearHistoryBtn) clearHistoryBtn.addEventListener("click", function () {
+    storeHistory([]);
+    try { localStorage.removeItem(LAST_RESULT_KEY); } catch (e) {}
+    renderHistory();
+    var status = $("#history-status");
+    if (status) status.textContent =
+      "History cleared from this device. Saved map checks were not removed.";
+  });
+  var historyListEl = $("#history-list");
+  if (historyListEl) historyListEl.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest("[data-history-view]") : null;
+    if (!btn) return;
+    var id = btn.getAttribute("data-history-view");
+    var entry = loadHistory().filter(function (item) {
+      return item.id === id;
+    })[0];
+    if (!entry || !entry.snapshot) return;
+    state.lastResult = entry.snapshot;
+    state.retested = false;
+    persistLastResult();
+    renderResult();
+    location.hash = "#result";
   });
 
   /* ---------- Report ---------- */
@@ -2470,6 +2690,9 @@
       }
     });
   });
+
+  restoreLastResult();
+  renderHistory();
 
   /* A fresh landing always opens Home. Check water is an action
      inside Home, not the landing screen. In session navigation

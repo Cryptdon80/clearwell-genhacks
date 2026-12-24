@@ -9,7 +9,8 @@
 <meta name="color-scheme" content="light">
 
 <link rel="stylesheet" href="styles.css?v=white-original-2">
-<link rel="stylesheet" href="audit-fix.css?v=white-original-2"><style id="white-original-restore">
+<link rel="stylesheet" href="audit-fix.css?v=white-original-2">
+<link rel="stylesheet" href="reviewfix.css?v=reviewfix-20261224"><style id="white-original-restore">
 html,body{background:#fbfdfc!important;color:#17332d!important;overflow-x:clip!important}
 header.topbar{display:flex!important;align-items:center!important;justify-content:space-between!important;opacity:1!important;visibility:visible!important;left:10px!important;right:10px!important;width:auto!important;max-width:1120px!important;margin:0 auto!important;transform:none!important;box-sizing:border-box!important;background:rgba(255,255,255,.96)!important;color:#07332b!important;border:1px solid #cdeadd!important}
 header.topbar .brand{display:inline-flex!important;align-items:center!important;gap:9px!important;opacity:1!important;visibility:visible!important;color:#07332b!important;font-weight:800!important;text-decoration:none!important}
@@ -79,6 +80,7 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
         <p class="hero-pill"><span class="hero-pill-avatars" aria-hidden="true"><i class="hero-avatar hero-avatar-a"></i><i class="hero-avatar hero-avatar-b"></i><i class="hero-avatar hero-avatar-c"></i></span><span>Strip screening &middot; proof stamped &middot; live demo</span></p>
         <h1 id="home-title"><span class="sr-only">Families drink from wells they cannot test. Read the strip. Stamp the proof.</span><span aria-hidden="true">Families drink from wells they cannot test. <span class="hero-highlight"><span class="typing-text" id="typing-text">Read the strip.</span><span class="typing-caret"></span></span></span></h1>
         <p class="lede">ClearWell reads a basic water test strip from a phone photo, explains the result in plain words, and helps your area spot repeated warnings. It screens. It never claims water is safe.</p>
+        <div class="screening-disclaimer" role="note" aria-label="Screening disclaimer"><span class="screening-disclaimer-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 5 6v5.5c0 4.6 3 7.6 7 9 4-1.4 7-4.4 7-9V6l-7-2.5Z"/><path d="m9 11.8 2.1 2.1 4-4.2"/></svg></span><p><strong>pH and free chlorine only. Screening only, never proof that water is safe.</strong> ClearWell cannot detect bacteria, viruses, lead or many chemicals. Repeated warnings need a certified lab test.</p></div>
         <div class="hero-actions">
           <a class="btn btn-primary btn-hero" href="#scan">Check water <span class="btn-arrow" aria-hidden="true">&#8594;</span></a>
         </div>
@@ -379,6 +381,7 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
             <li>One plain language screening action per result, with the limit carried in the result, the Neighbour Alert slip, the lab handoff sheet and the structured lab JSON.</li>
             <li>Retest schedule, community strip cost planner and uncertainty band run in core.js with tests. Prices are entered by the user, never invented.</li>
             <li>Saved checks, Well Passport timeline, neighbour confirmation, retest countdown and hotspot rules run on this device and are covered by the test suite.</li>
+            <li>Manual fallback entry for pH and free chlorine when a photo fails, a confidence interval display on every readable result, an on device history list with JSON and text exports, and offline persistence in localStorage so history and the last result survive a reload and need no network once the page is loaded.</li>
           </ul>
         </article>
         <article class="proof-state proof-state-sample">
@@ -412,6 +415,7 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
       <p class="eyebrow">Step 1 of 2</p>
       <h1 id="scan-title">Line up the strip</h1>
       <p class="lede">Pick a sample strip to see the full flow, or dip a real strip, start the reagent timer, and upload your photo inside this frame when it opens. The printed reference card is checked first: card present, four corner markers, white and grey white balance patches, and the segmented scale bar. Only then are pads read. Sample strips are simulated and labelled as such.</p>
+      <div class="screening-disclaimer" role="note" aria-label="Screening disclaimer"><span class="screening-disclaimer-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 5 6v5.5c0 4.6 3 7.6 7 9 4-1.4 7-4.4 7-9V6l-7-2.5Z"/><path d="m9 11.8 2.1 2.1 4-4.2"/></svg></span><p><strong>pH and free chlorine only. Screening only, never proof that water is safe.</strong> ClearWell cannot detect bacteria, viruses, lead or many chemicals. Repeated warnings need a certified lab test.</p></div>
     </div>
 
     <div class="scan-layout">
@@ -581,6 +585,40 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
         <label class="btn btn-ghost btn-block upload-label" for="photo-input">Upload a strip photo</label>
         <input id="photo-input" type="file" accept="image/*" capture="environment" hidden>
         <p class="upload-name" id="upload-name" aria-live="polite"></p>
+
+        <section class="scan-guidance" id="scan-guidance" aria-labelledby="scan-guidance-title">
+          <h2 class="side-title" id="scan-guidance-title">Glare, alignment and lighting normalisation</h2>
+          <p class="side-note">Read this before you photograph. It is the difference between a reading and a refused retake.</p>
+          <ol class="guidance-list">
+            <li><strong>Kill the glare.</strong> Lay the strip and card flat on a matte surface. Tilt the strip and phone together until no white reflection spot sits on a pad or anchor. Do not use direct flash to fix darkness.</li>
+            <li><strong>Align inside the boxes.</strong> Hold the phone parallel to the strip, fill the frame, and line the pH pad, chlorine pad, white and black anchors, grey patch, scale bar and all four corner markers inside their dashed boxes. Cropped or shifted markers are refused.</li>
+            <li><strong>Use bright, even light.</strong> Diffuse daylight shade works best. Keep shadows, coloured bulbs and mixed light off the card. One even light source, no bright window behind the strip.</li>
+            <li><strong>How lighting normalisation works.</strong> ClearWell samples the white, black and grey reference patches first and uses them to correct the pad colours for the light in your photo before matching. Normalisation can soften a colour cast. It cannot rescue glare, shadow, blur or a cropped card, so those photos are refused with fix steps instead of a guessed number.</li>
+          </ol>
+          <p class="guidance-note">Sample strips are synthetic and labelled sample. They skip none of the gates. Screening pH and free chlorine only, never proof that water is safe.</p>
+        </section>
+
+        <section class="manual-fallback" id="manual-fallback" aria-labelledby="manual-title">
+          <h2 class="side-title" id="manual-title">Photo failed? Enter the pads by hand</h2>
+          <p class="side-note">If the photo is refused, too dark, or you have no camera handy, read each pad against the colour chart on your strip bottle at the bottle wait time and type the two values here. Typed values are not verified by ClearWell, so the result is labelled manual entry and its confidence interval is wider.</p>
+          <form id="manual-form" novalidate>
+            <div class="manual-grid">
+              <div class="field">
+                <label for="manual-ph">pH from bottle chart</label>
+                <input id="manual-ph" name="ph" type="number" inputmode="decimal" min="0" max="14" step="0.1" placeholder="e.g. 7.2" required>
+                <small>Range 0 to 14.</small>
+              </div>
+              <div class="field">
+                <label for="manual-chlorine">Free chlorine, mg/L</label>
+                <input id="manual-chlorine" name="chlorine" type="number" inputmode="decimal" min="0" max="10" step="0.1" placeholder="e.g. 0.5" required>
+                <small>Range 0 to 10 mg/L.</small>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="manual-submit" type="submit">Use manual readings</button>
+            <p class="manual-error" id="manual-error" role="alert" aria-live="polite"></p>
+          </form>
+          <p class="guidance-note">Manual entry screens pH and free chlorine only. Screening only, never proof that water is safe.</p>
+        </section>
       </div>
     </div>
   </section>
@@ -614,6 +652,18 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
         <div id="checks-list"></div>
         <a class="btn btn-primary btn-block" href="#scan">Add a check</a>
         <button class="btn btn-quiet btn-block" id="clear-saved" type="button">Remove my saved checks</button>
+        <section class="history-panel" id="history-panel" aria-labelledby="history-title">
+          <h2 class="side-title" id="history-title">Your history on this device</h2>
+          <p class="side-note">Every result you run is kept in localStorage on this device, so history and your last result survive a reload and need no network once the page is loaded. Nothing is uploaded. Sample runs stay labelled sample data.</p>
+          <div id="history-list" aria-live="polite"></div>
+          <div class="history-actions">
+            <button class="btn btn-ghost" id="export-history-json" type="button">Export history JSON</button>
+            <button class="btn btn-ghost" id="export-history-text" type="button">Export history text</button>
+            <button class="btn btn-quiet" id="clear-history" type="button">Clear history</button>
+          </div>
+          <p class="history-status" id="history-status" aria-live="polite"></p>
+          <p class="guidance-note">Exports carry the limit with them: screening pH and free chlorine only, never proof that water is safe.</p>
+        </section>
       </div>
     </div>
   </section>
