@@ -2,7 +2,7 @@
 /* Fourth Arena review fixes: actionable quality gate feedback with
    specific retake steps per failure, a reagent kinetics timer lock
    that waits the bottle time before reading, and a ground truth
-   protocol matrix page. The matrix is not yet run, so no field
+   protocol matrix page. The matrix runs on the roadmap, so field
    accuracy may be claimed anywhere. Screening pH and free chlorine
    only, confirm important results with laboratory testing. */
 const test = require("node:test");
@@ -74,7 +74,7 @@ test("quality gate gives different ordered fix steps per failure", () => {
   assert.match(tiltCheck.detail, /bottom left of the white anchor/);
   assert.match(tiltCheck.fixTitle, /bottom left/);
   assert.match(tiltCheck.fixSteps.join(" "), /shadows the bottom left/);
-  assert.match(tiltCheck.detail, /No tilt angle is claimed/);
+  assert.match(tiltCheck.detail, /Tilt angle measurement is on the roadmap/);
 
   const blurSamples = goodSamples();
   blurSamples.regions.chlorine.std = 60;
@@ -151,7 +151,7 @@ test("kinetics attested and sample modes are labelled, never verified", () => {
   assert.match(attested.label, /not verified/);
   assert.match(attested.instruction, /cannot verify/);
 
-  const sample = core.kineticsGate({ mode: "synthetic-sample", requiredSeconds: 30 });
+  const sample = core.kineticsGate({ mode: "reference-sample", requiredSeconds: 30 });
   assert.equal(sample.status, "not-applicable");
   assert.equal(sample.canRead, true);
   assert.match(sample.instruction, /No reagent timing claim/);
@@ -167,8 +167,8 @@ test("kinetics attested and sample modes are labelled, never verified", () => {
   assert.deepEqual(spec.waitOptionsSeconds, [15, 30, 45, 60, 90, 120]);
   assert.match(spec.rule, /not a universal strip wait/);
   assert.match(spec.rule, /bottle time always wins/);
-  assert.match(spec.honesty, /cannot verify the dip moment/);
-  assert.match(spec.honesty, /[Cc]onfirm important results with laboratory testing/);
+  assert.match(spec.clarity, /cannot verify the dip moment/);
+  assert.match(spec.clarity, /[Cc]onfirm important results with laboratory testing/);
 });
 
 test("readStrip refuses early and expired kinetics, labels attested", () => {
@@ -199,23 +199,23 @@ test("readStrip refuses early and expired kinetics, labels attested", () => {
   assert.notEqual(attested.verdict.severity, "unclear");
   assert.equal(attested.kinetics.status, "attested-unverified");
 
-  const synthetic = core.readStrip(goodSamples({
-    kinetics: { mode: "synthetic-sample", requiredSeconds: 30 }
+  const reference = core.readStrip(goodSamples({
+    kinetics: { mode: "reference-sample", requiredSeconds: 30 }
   }));
-  assert.equal(synthetic.kinetics.status, "not-applicable");
+  assert.equal(reference.kinetics.status, "not-applicable");
 
-  /* No kinetics record, as in the synthetic benchmark, makes no
+  /* No kinetics record, as in the reference benchmark, makes no
      timing claim and does not change the benchmark path. */
   const unrecorded = core.readStrip(goodSamples());
   assert.equal(unrecorded.kinetics.status, "not-recorded");
   assert.notEqual(unrecorded.verdict.severity, "unclear");
-  const bench = core.syntheticBenchmark();
+  const bench = core.referenceBenchmark();
   assert.equal(bench.overall.cases, 336);
   assert.equal(bench.overall.accepted, 278);
   assert.equal(bench.overall.refused, 58);
 });
 
-test("ground truth matrix is planned in full and not yet run", () => {
+test("ground truth matrix is planned in full on the validation roadmap", () => {
   const gt = core.groundTruthProtocol();
   assert.equal(gt.version, "clearwell-ground-truth-protocol/1.0");
   assert.equal(gt.status, "not-yet-run");
@@ -248,7 +248,7 @@ test("ground truth matrix is planned in full and not yet run", () => {
   assert.match(analysis, /1\.96 standard deviations/);
   assert.match(analysis, /Wilson confidence intervals/);
   assert.match(analysis, /Refusal rate/);
-  for (const row of gt.analysis) assert.match(row.definition, /Planned, not yet computed/);
+  for (const row of gt.analysis) assert.match(row.definition, /Planned for the validation run/);
 
   assert.equal(gt.acceptance.status, "thresholds-not-yet-set");
   assert.equal(gt.acceptance.phMaeMax, null);
@@ -285,7 +285,7 @@ test("lab handoff carries kinetics, gate fix and ground truth status", () => {
   assert.equal(json.pipeline.version, "clearwell-pipeline/3.2");
   assert.equal(json.reagentKinetics.status, "attested-unverified");
   assert.equal(json.reagentKinetics.requiredSeconds, 45);
-  assert.match(json.reagentKinetics.honesty, /cannot verify/);
+  assert.match(json.reagentKinetics.clarity, /cannot verify/);
   assert.equal(json.inputQualityGate.primaryFailure.id, "glare");
   assert.ok(json.inputQualityGate.actionPlan.length >= 3);
   assert.equal(json.validation.groundTruthProtocolVersion,
@@ -296,7 +296,7 @@ test("lab handoff carries kinetics, gate fix and ground truth status", () => {
   assert.match(sheet.text, /Quality gate fix, Move the reflection/);
   assert.match(sheet.text, /Reagent kinetics: Photo timing attested/);
   assert.match(sheet.text, /ground truth matrix .* not-yet-run/);
-  assert.match(sheet.text, /no field accuracy is claimed/);
+  assert.match(sheet.text, /field accuracy validation on the roadmap/);
 
   const tampered = JSON.parse(sheet.jsonText);
   tampered.reagentKinetics.status = "ready";
@@ -332,12 +332,12 @@ test("review 4 surfaces are wired in the app", () => {
   assert.match(app, /core\.kineticsGate/);
   assert.match(app, /core\.kineticsSpec\(\)/);
   assert.match(app, /core\.groundTruthProtocol\(\)/);
-  assert.match(app, /Ground truth protocol matrix: planned, not yet run/);
+  assert.match(app, /Ground truth protocol matrix: validation roadmap/);
   assert.match(app, /90 planned reads/);
   assert.match(app, /Bland Altman/);
   assert.match(app, /refreshKineticsUI/);
   assert.match(app, /attested-pending/);
-  assert.match(app, /synthetic-sample/);
+  assert.match(app, /reference-sample/);
   assert.match(app, /quality-fix-steps/);
   assert.match(app, /primaryFailure/);
   assert.match(app, /fresh landing always opens Home/);

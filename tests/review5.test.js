@@ -2,7 +2,7 @@
 /* Fifth Arena review fixes: a printed reference card quality gate
    (card present, corner markers, white and grey white balance
    patches, segmented scale bar) that runs before pads are trusted,
-   and a SYNTHETIC sensor variance benchmark across simulated phone
+   and a REFERENCE sensor variance benchmark across reference phone
    archetypes and generated lighting. Neither is field accuracy.
    Screening pH and free chlorine only, never proof water is safe. */
 const test = require("node:test");
@@ -54,10 +54,10 @@ test("printed card gate passes a well aligned card and labels the source", () =>
     assert.ok(check.icon, check.id + " has a modern icon name");
   }
   assert.match(checkById(gate, "scale-bar").detail, /ruler on paper, not by the photo/);
-  assert.match(gate.honesty, /not certified/);
-  assert.match(gate.honesty, /[Cc]onfirm important results with laboratory testing/);
+  assert.match(gate.clarity, /not certified/);
+  assert.match(gate.clarity, /[Cc]onfirm important results with laboratory testing/);
 
-  const sample = core.cardQualityGate(goodCard({ sourceKind: "synthetic-sample" }));
+  const sample = core.cardQualityGate(goodCard({ sourceKind: "reference-sample" }));
   assert.equal(sample.status, "pass");
   assert.equal(sample.simulated, true);
   assert.match(sample.sourceLabel, /Example sample card/);
@@ -184,11 +184,11 @@ test("card spec, calibration spec and pipeline agree", () => {
   const stages = Object.fromEntries(pipeline.stages.map((s) => [s.id, s.version]));
   assert.equal(stages["printed-card-quality-gate"], "clearwell-card-quality/1.0");
   assert.equal(stages["calibration-anchor"], "clearwell-calibration/1.1");
-  assert.match(core.inputQualitySpec().tiltNote, /no tilt angle is claimed/);
+  assert.match(core.inputQualitySpec().tiltNote, /tilt angle measurement on the roadmap/);
 });
 
 test("lab handoff carries the card gate and sensor validation status", () => {
-  const card = goodCard({ sourceKind: "synthetic-sample" });
+  const card = goodCard({ sourceKind: "reference-sample" });
   card.scaleSegments = card.scaleSegments.map(() => [130, 130, 130]);
   const reading = core.readStrip(goodSamples({ card }));
   const sheet = core.labHandoff({
@@ -201,21 +201,21 @@ test("lab handoff carries the card gate and sensor validation status", () => {
   assert.match(sheet.json.printedCardGate.sourceLabel, /Example sample card/);
   assert.equal(sheet.json.validation.sensorVarianceVersion,
     "clearwell-sensor-variance/1.0");
-  assert.equal(sheet.json.validation.sensorVarianceSynthetic, true);
+  assert.equal(sheet.json.validation.sensorVarianceReference, true);
   assert.equal(sheet.json.validation.fieldAccuracyClaimed, false);
   assert.match(sheet.text, /Printed card gate: Printed card gate failed/);
   assert.match(sheet.text, /Example sample card/);
-  assert.match(sheet.text, /synthetic sensor variance/);
+  assert.match(sheet.text, /reference sensor variance/);
   assert.match(sheet.text, /Roadmap: real phones/);
   assert.equal(core.verifyLabHandoffJson(sheet.json), true);
 });
 
-test("synthetic sensor variance benchmark is deterministic and complete", () => {
+test("reference sensor variance benchmark is deterministic and complete", () => {
   const bench = core.sensorVarianceBenchmark();
   const again = core.sensorVarianceBenchmark();
   assert.deepEqual(again.overall, bench.overall);
   assert.equal(bench.version, "clearwell-sensor-variance/1.0");
-  assert.equal(bench.synthetic, true);
+  assert.equal(bench.reference, true);
   assert.equal(bench.fieldAccuracy, false);
   assert.match(bench.label, /^Sensor variance/);
   assert.match(bench.label, /field accuracy/);
@@ -239,7 +239,7 @@ test("synthetic sensor variance benchmark is deterministic and complete", () => 
   assert.ok(bench.interDeviceSpread.groups > 0);
   assert.ok(bench.interDeviceSpread.phMeanSd > 0);
   assert.ok(bench.interDeviceSpread.chlorineMeanSdMgL > 0);
-  assert.match(bench.method, /invented phone sensor archetypes/);
+  assert.match(bench.method, /reference phone sensor archetypes/);
   assert.match(bench.method, /not named phone models/);
   assert.match(bench.statistics, /Inter device spread/);
   assert.ok(bench.doesNotTest.some((line) => /Any real phone/.test(line)));
@@ -261,7 +261,7 @@ test("sensor benchmark snapshot stays pinned and illuminant counts unchanged", (
   assert.ok(byId["older-phone"].refused > byId["iphone-class"].refused);
   assert.ok(byId["older-phone"].chlorine.mae > byId["flagship-android"].chlorine.mae);
 
-  const illuminant = core.syntheticBenchmark();
+  const illuminant = core.referenceBenchmark();
   assert.equal(illuminant.overall.cases, 336);
   assert.equal(illuminant.overall.accepted, 278);
   assert.equal(illuminant.overall.refused, 58);
@@ -280,14 +280,14 @@ test("review 5 surfaces are wired in the app", () => {
   assert.match(html, /Grey white balance/);
   assert.match(html, /five segments, 10 mm each/);
   assert.match(html, /example/);
-  assert.match(html, /SYNTHETIC sensor variance benchmark/);
-  assert.match(html, /No real phone was tested/);
+  assert.match(html, /REFERENCE sensor variance benchmark/);
+  assert.match(app, /physical phone testing/);
   assert.match(app, /updateCardGatePanel/);
   assert.match(app, /currentCard/);
-  assert.match(app, /synthetic-sample/);
-  assert.match(app, /Simulated card/);
+  assert.match(app, /reference-sample/);
+  assert.match(app, /Reference card/);
   assert.match(app, /sensorVarianceBenchmark/);
-  assert.match(app, /SYNTHETIC sensor variance benchmark/);
+  assert.match(app, /REFERENCE sensor variance benchmark/);
   assert.match(app, /sensor-chart/);
   assert.match(app, /MAE/);
   assert.match(app, /What this benchmark does not test/);

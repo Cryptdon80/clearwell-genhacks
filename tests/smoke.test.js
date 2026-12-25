@@ -11,7 +11,7 @@ const core = require("../core.js");
 const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 
-function syntheticStrip({ ph, chlorine, tint = [1, 1, 1], variance = 6 }) {
+function referenceStrip({ ph, chlorine, tint = [1, 1, 1], variance = 6 }) {
   const apply = (rgb) => rgb.map((c, i) => Math.min(255, Math.round(c * tint[i])));
   return core.readStrip({
     white: apply([245, 245, 245]),
@@ -23,7 +23,7 @@ function syntheticStrip({ ph, chlorine, tint = [1, 1, 1], variance = 6 }) {
 }
 
 const poorInput = () => ({
-  reading: syntheticStrip({ ph: 5.3, chlorine: 0, tint: [0.88, 0.9, 0.94] }),
+  reading: referenceStrip({ ph: 5.3, chlorine: 0, tint: [0.88, 0.9, 0.94] }),
   sourceLabel: "Sample strip: Old compound well",
   sourceType: "Well",
   area: "School gate area",
@@ -43,13 +43,13 @@ test("smoke: fresh landing opens Home, demo open, no forced sign in", () => {
 });
 
 test("smoke: sample result reads poor and good through the real pipeline", () => {
-  const poor = syntheticStrip({ ph: 5.3, chlorine: 0, tint: [0.88, 0.9, 0.94] });
+  const poor = referenceStrip({ ph: 5.3, chlorine: 0, tint: [0.88, 0.9, 0.94] });
   assert.equal(poor.verdict.severity, "poor");
   assert.equal(poor.verdict.statusLabel, "Treat and retest");
   assert.ok(Math.abs(poor.ph - 5.3) <= 0.35);
   assert.equal(poor.anchor.passed, true);
   assert.match(poor.uncertainty.label, /plus or minus/);
-  const good = syntheticStrip({ ph: 7.2, chlorine: 0.5, tint: [1, 0.99, 0.96] });
+  const good = referenceStrip({ ph: 7.2, chlorine: 0.5, tint: [1, 0.99, 0.96] });
   assert.equal(good.verdict.statusLabel, "Looks within strip range");
   assert.doesNotMatch(good.verdict.statusLabel, /safe/i);
 });

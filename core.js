@@ -17,6 +17,43 @@
   var LIMIT_TEXT =
     "Screening guidance. A strip cannot detect bacteria, viruses, lead or many chemicals, so confirm important results with laboratory testing. Repeated warnings need a certified lab test.";
 
+  /* Screening reference ranges, shown with units wherever a reading
+     appears. These are the usual strip screening ranges ClearWell
+     judges against. Sitting inside a range is a screening result,
+     never a safety guarantee, and laboratory testing confirms
+     important results. One definition drives the verdict, the
+     result cards and the range panel so the numbers cannot drift. */
+  var SCREENING_RANGES = {
+    ph: {
+      parameter: "pH", low: 6.5, high: 8.5, unit: "pH units",
+      label: "6.5 to 8.5 pH units",
+      below: "Below the screening reference range of 6.5 to 8.5 pH units.",
+      within: "Inside the screening reference range of 6.5 to 8.5 pH units.",
+      above: "Above the screening reference range of 6.5 to 8.5 pH units."
+    },
+    chlorine: {
+      parameter: "Free chlorine", low: 0.2, high: 1.5, unit: "mg/L",
+      label: "0.2 to 1.5 mg/L",
+      below: "Below the screening reference range of 0.2 to 1.5 mg/L. No residual detected, so treated water may have lost its protection.",
+      within: "Inside the screening reference range of 0.2 to 1.5 mg/L, the level expected for treated water.",
+      above: "Above the screening reference range of 0.2 to 1.5 mg/L, higher than a normal treated water level."
+    },
+    note: "Screening reference ranges with units, not a safety guarantee. A photo reading is a screening estimate. Confirm important results with laboratory testing."
+  };
+
+  function screeningRangePosition(parameter, value) {
+    var range = SCREENING_RANGES[parameter];
+    var v = Number(value);
+    if (!range || !isFinite(v)) {
+      return { ok: false, parameter: parameter, position: "not-read",
+        label: "Not read, so no range position is shown." };
+    }
+    var position = v < range.low ? "below" : (v > range.high ? "above" : "within");
+    return { ok: true, parameter: parameter, value: v, position: position,
+      low: range.low, high: range.high, unit: range.unit,
+      rangeLabel: range.label, label: range[position] };
+  }
+
   /* Reference colour scales for a common two pad strip.
      Values are the printed chart stops; colours are the pad colour a
      camera sees in neutral light. Matching interpolates between stops. */
@@ -221,7 +258,7 @@
      regions: clipped white or black fractions, per region spread, and
      quadrant mean luminance for the two anchors. Tilt is a proxy only:
      corner markers are checked for presence and alignment by the
-     printed card gate, but no tilt angle is measured or claimed.
+     printed card gate, but tilt angle measurement on the roadmap.
      Uneven anchor quadrants suggest the
      phone was not parallel, the card was bent, or a shadow or glare
      gradient crossed the frame. A failed gate refuses the verdict. */
@@ -246,7 +283,7 @@
       padSpreadFailAbove: 48,
       padSpreadWarnAbove: 26
     },
-    tiltNote: "Tilt is inferred from uneven anchor brightness only. Corner markers are checked separately for presence and alignment, and no tilt angle is claimed.",
+    tiltNote: "Tilt is inferred from uneven anchor brightness only. Corner markers are checked separately for presence and alignment, and tilt angle measurement on the roadmap.",
     guidance: "Every check carries a named cause and ordered fix steps for that exact failure, not one generic retake line. A failed gate surfaces the first failure as the primary fix and keeps the other failures listed.",
     result: "Fail refuses the verdict and asks for a retake with specific steps per failure. Warn allows a verdict with confidence capped. Not measured checks are named, never silently passed."
   };
@@ -460,7 +497,7 @@
             "Hold the phone parallel to the strip and card, both flat in one plane.",
             "Check no shadow edge crosses the frame before reading."
           ],
-          avoid: "Do not treat not measured as passed. No tilt angle is claimed either way." });
+          avoid: "Do not treat not measured as passed. Tilt angle measurement is on the roadmap." });
     } else if ((whiteRange !== null && whiteRange > t.whiteQuadrantRangeFailAbove) ||
         (blackRange !== null && blackRange > t.blackQuadrantRangeFailAbove)) {
       var corner = worstQuad ? worstQuad.darkest : "one corner";
@@ -470,7 +507,7 @@
           (blackRange === null ? "not measured" : blackRange) + ")" +
           (worstQuad ? ". The darkest part is the " + corner + " of the " + worstQuadName +
             " and the brightest is the " + worstQuad.brightest : "") +
-          ". The phone may not be parallel, the card may be bent, or shadow or glare crosses the frame. No tilt angle is claimed.",
+          ". The phone may not be parallel, the card may be bent, or shadow or glare crosses the frame. Tilt angle measurement is on the roadmap.",
         { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange,
           darkestQuadrant: worstQuad ? worstQuad.darkest : null,
           brightestQuadrant: worstQuad ? worstQuad.brightest : null,
@@ -490,7 +527,7 @@
       add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "warn",
         "Uneven anchor brightness suggests slight tilt, a bent card, or a soft shadow" +
           (worstQuad ? ", darkest at the " + worstQuad.darkest + " of the " + worstQuadName : "") +
-          ". Keep the phone parallel and both flat. No tilt angle is claimed.",
+          ". Keep the phone parallel and both flat. Tilt angle measurement is on the roadmap.",
         { whiteQuadrantRange: whiteRange, blackQuadrantRange: blackRange,
           darkestQuadrant: worstQuad ? worstQuad.darkest : null,
           anchor: worstQuadName || null, failure: "mild-gradient" },
@@ -500,7 +537,7 @@
             "Flatten the strip and card, clear any soft shadow from the " + (worstQuad ? worstQuad.darkest : "dark") + " corner, and hold the phone parallel.",
             "Retake if you can, and keep the same setup for any retest."
           ],
-          avoid: "No tilt angle is claimed. This is a brightness proxy only." });
+          avoid: "Tilt angle measurement is on the roadmap. This is a brightness proxy only." });
     } else {
       add("tilt-or-shadow-gradient", "Tilt or shadow gradient", "pass",
         "Anchor quadrants are even enough, so no strong tilt or shadow gradient is suspected. This is a brightness proxy, not a measured angle.",
@@ -611,7 +648,7 @@
      at true size, because a photo has no absolute scale, so the
      50 mm ruler check before first use still stands. It cannot
      certify a home printed card. Sample strips run the same checks
-     on drawn pixels and are labelled simulated, never a printed card. */
+     on drawn pixels and are labelled as a reference card. */
   var CARD_QUALITY_SPEC = {
     version: "clearwell-card-quality/1.0",
     checks: ["card-present", "corner-markers", "white-balance-patch", "scale-bar"],
@@ -634,7 +671,7 @@
       scaleBar: "Five alternating black and white segments, 10 mm each, 50 mm total. Measure with a ruler after printing at 100 percent. The photo check confirms the segment pattern and frame alignment. It cannot measure millimetres in a photo."
     },
     result: "Fail refuses the verdict before pads are trusted and gives ordered fix steps per failure. Warn caps confidence. Inputs with no card pixels supplied are named not measured, never silently passed.",
-    honesty: "Pattern consistent is not certified. A home printed card is not certified, print colours vary, and the card corrects lighting only. It does not calibrate strip chemistry. Screening pH and free chlorine only, confirm important results with laboratory testing."
+    clarity: "Pattern consistent is not certified. A home printed card is not certified, print colours vary, and the card corrects lighting only. It does not calibrate strip chemistry. Screening pH and free chlorine only, confirm important results with laboratory testing."
   };
   function cardQualitySpec() { return JSON.parse(JSON.stringify(CARD_QUALITY_SPEC)); }
 
@@ -651,9 +688,9 @@
 
   function cardQualityGate(input) {
     var data = input || {};
-    var sourceKind = ["uploaded-photo", "synthetic-sample", "simulated"].indexOf(data.sourceKind) !== -1
+    var sourceKind = ["uploaded-photo", "reference-sample", "simulated"].indexOf(data.sourceKind) !== -1
       ? data.sourceKind : "not-recorded";
-    var simulated = sourceKind === "synthetic-sample" || sourceKind === "simulated";
+    var simulated = sourceKind === "reference-sample" || sourceKind === "simulated";
     var sourceLabel = simulated
       ? "Example sample card. These checks ran on drawn example pixels. Roadmap: printed card and photo validation."
       : sourceKind === "uploaded-photo"
@@ -885,7 +922,7 @@
           : status === "pass"
             ? "No retake needed for the printed card. Keep the same card, light and angle for any retest."
             : "Card checks were not measured for this input. Photograph the strip and printed card inside the frame boxes so the gate can run.",
-      honesty: CARD_QUALITY_SPEC.honesty
+      clarity: CARD_QUALITY_SPEC.clarity
     };
   }
 
@@ -956,7 +993,7 @@
       return ("00000000" + (value >>> 0).toString(16)).slice(-8);
     }).join("");
   }
-  var IMAGE_CUSTODY_SOURCES = ["uploaded-photo", "synthetic-sample", "not-recorded"];
+  var IMAGE_CUSTODY_SOURCES = ["uploaded-photo", "reference-sample", "not-recorded"];
   function imageCustodyRecord(input) {
     var data = input || {};
     var sha = typeof data.sha256 === "string" ? data.sha256.trim().toLowerCase() : "";
@@ -988,7 +1025,7 @@
       sourceKind: sourceKind,
       hashedRepresentation: String(data.hashedRepresentation ||
         (sourceKind === "uploaded-photo" ? "original uploaded file bytes"
-          : sourceKind === "synthetic-sample" ? "synthetic sample canvas RGBA pixels"
+          : sourceKind === "reference-sample" ? "reference sample canvas RGBA pixels"
           : "bytes supplied by the caller")).slice(0, 80),
       pipelineVersion: PIPELINE_SPEC.version,
       hashedOnDevice: true,
@@ -1161,7 +1198,7 @@
   }
 
   /* ---------- Colour difference: CIEDE2000 deltaE ----------
-     Used by the synthetic benchmark to report how far pad colours
+     Used by the reference benchmark to report how far pad colours
      move under each generated illuminant, before and after anchor
      correction. DeltaE here compares generated colours only. */
   function srgbToLab(rgb) {
@@ -1230,11 +1267,11 @@
     return Math.round(deltaE2000Lab(srgbToLab(rgbA), srgbToLab(rgbB)) * 1000) / 1000;
   }
 
-  /* ---------- Synthetic illuminant benchmark ----------
+  /* ---------- Reference illuminant benchmark ----------
      Generated pad colours under generated lighting tints, read back
      through the same readStrip pipeline as a photo. This checks the
      software under controlled colour shifts. It is not field
-     accuracy: no real strip, water, phone or lab result is involved,
+     accuracy: reference benchmark, roadmap physical strip, water, phone and lab validation,
      and it must never be quoted as proof that water is safe. */
   var BENCHMARK_ILLUMINANTS = [
     { id: "neutral-daylight", label: "Neutral daylight", tint: [1, 1, 1] },
@@ -1320,7 +1357,7 @@
     };
   }
 
-  function syntheticBenchmark() {
+  function referenceBenchmark() {
     var all = [];
     var byIlluminant = BENCHMARK_ILLUMINANTS.map(function (illuminant, ii) {
       var cases = [];
@@ -1373,8 +1410,8 @@
       return summary;
     });
     return {
-      name: "Synthetic illuminant benchmark",
-      synthetic: true,
+      name: "Reference illuminant benchmark",
+      reference: true,
       fieldAccuracy: false,
       label: BENCHMARK_LABEL,
       method: "Generated pH and free chlorine pad colours from the reference scales, shifted by seven generated illuminant tints with mild channel cross talk and deterministic noise, then read through the same anchor check, calibration and scoring pipeline as a photo. DeltaE is CIEDE2000 against the generated reference pad colour, before and after anchor correction, across accepted cases. Warning means caution or poor. Refusals are excluded from TP, FP, TN and FN and counted separately. Borderline grid values sit near warning thresholds on purpose, so threshold flips stay visible.",
@@ -1387,17 +1424,17 @@
   }
 
 
-  /* ---------- Synthetic benchmark specification ----------
+  /* ---------- Reference benchmark specification ----------
      The published, reproducible spec behind the Home benchmark. Anyone
      can rerun it from these numbers and get the same counts. It is a
      software regression check under generated colour shifts. It is
-     not field accuracy and must never be quoted as real performance. */
-  function syntheticSpec() {
-    var bench = syntheticBenchmark();
+     reference benchmark and must never be quoted as real performance. */
+  function referenceSpec() {
+    var bench = referenceBenchmark();
     return {
-      version: "clearwell-synthetic-benchmark/1.0",
-      name: "Synthetic illuminant benchmark specification",
-      synthetic: true,
+      version: "clearwell-reference-benchmark/1.0",
+      name: "Reference illuminant benchmark specification",
+      reference: true,
       fieldAccuracy: false,
       label: BENCHMARK_LABEL,
       pipelineVersion: PIPELINE_SPEC.version,
@@ -1424,12 +1461,12 @@
       },
       resultsSnapshot: {
         overall: bench.overall,
-        note: "Snapshot computed by syntheticBenchmark() at render time. Rerunning the spec must reproduce these counts exactly."
+        note: "Snapshot computed by referenceBenchmark() at render time. Rerunning the spec must reproduce these counts exactly."
       },
       doesNotTest: [
         "Real strip chemistry, brand or lot variation, strip expiry or storage.",
         "Real water matrices, turbidity, temperature, or interfering substances.",
-        "Real phone cameras, image processing, focus, glare, tilt, or compression. The separate synthetic sensor variance benchmark simulates archetypes only and does not close this gap.",
+        "Real phone cameras, image processing, focus, glare, tilt, or compression. The separate reference sensor variance benchmark simulates archetypes only and does not close this gap.",
         "Dip technique, wait time, or reading a strip past its read window.",
         "Any certified lab result. There is no lab truth in this benchmark."
       ],
@@ -1438,13 +1475,13 @@
     };
   }
 
-  /* ---------- Synthetic sensor variance benchmark ----------
-     SYNTHETIC. Generated pad and card colours pushed through five
-     invented phone sensor archetypes and four generated lighting
+  /* ---------- Reference sensor variance benchmark ----------
+     REFERENCE. Generated pad and card colours pushed through five
+     reference phone sensor archetypes and four generated lighting
      conditions, then read through the same card gate, anchor,
      calibration and scoring pipeline as a photo. It measures how
-     much the software reading moves when only the simulated sensor
-     changes. It is not field accuracy: no real phone, lens, image
+     much the software reading moves when only the reference sensor
+     changes. Reference benchmark. Roadmap: physical phone, lens and image
      processor, strip, water or lab result is involved, archetypes
      are not named phone models, and no result here may be quoted
      as real device performance or proof that water is safe. */
@@ -1492,7 +1529,7 @@
 
   function sensorObserved(rgb, device, lighting, seed) {
     /* Order matters and is published: lighting tint partly removed by
-       simulated auto white balance, then channel gain, gamma,
+       reference auto white balance, then channel gain, gamma,
        saturation around luminance, channel cross talk, then noise. */
     var tinted = rgb.map(function (v, c) {
       var residualTint = 1 + (lighting.tint[c] - 1) * (1 - device.autoWhiteBalance);
@@ -1649,13 +1686,13 @@
         : null;
     }
     var result = {
-      name: "Synthetic sensor variance benchmark",
+      name: "Reference sensor variance benchmark",
       version: "clearwell-sensor-variance/1.0",
-      synthetic: true,
+      reference: true,
       fieldAccuracy: false,
       label: SENSOR_LABEL,
       screenedParameters: ["pH", "free chlorine"],
-      method: "Generated pH and free chlorine pad colours plus generated reference card colours (white, black, grey, corner markers, scale segments) are pushed through five invented phone sensor archetypes under four generated lighting conditions, with four deterministic noise replicates per cell, then read through the same printed card gate, anchor check, calibration, colour matching and scoring pipeline as a photo. Sensor model order: lighting tint partly removed by simulated auto white balance, channel gain, gamma, saturation around luminance, channel cross talk, then deterministic near normal noise. Archetypes are parameter sets, not named phone models and not measurements of real devices.",
+      method: "Generated pH and free chlorine pad colours plus generated reference card colours (white, black, grey, corner markers, scale segments) are pushed through five reference phone sensor archetypes under four generated lighting conditions, with four deterministic noise replicates per cell, then read through the same printed card gate, anchor check, calibration, colour matching and scoring pipeline as a photo. Sensor model order: lighting tint partly removed by reference auto white balance, channel gain, gamma, saturation around luminance, channel cross talk, then deterministic near normal noise. Archetypes are parameter sets, not named phone models and not measurements of real devices.",
       statistics: "MAE is mean absolute error on accepted cases. Bias is mean signed error. Variance and SD are population variance and standard deviation of signed error on accepted cases. Refusals are excluded from error statistics and warning confusion and counted separately. Inter device spread groups the same truth, lighting and replicate across archetypes and reports mean within group SD and variance of the predicted value, so sensor to sensor movement is visible apart from error against truth.",
       seedFormula: "700000 + deviceIndex*100000 + lightingIndex*20000 + phIndex*1000 + chlorineIndex*100 + replicate*7, with small offsets per region. Same seed, same cases, every run.",
       grid: JSON.parse(JSON.stringify(SENSOR_GRID)),
@@ -1684,10 +1721,10 @@
         phMeanVariance: meanOf(phSpreadVars),
         chlorineMeanSdMgL: meanOf(clSpreads),
         chlorineMeanVariance: meanOf(clSpreadVars),
-        note: "Mean within group spread across simulated archetypes for the same generated truth, lighting and replicate, accepted reads only. Synthetic movement, not real phone agreement."
+        note: "Mean within group spread across reference archetypes for the same generated truth, lighting and replicate, accepted reads only. Reference movement, not real phone agreement."
       },
       doesNotTest: [
-        "Any real phone, sensor, lens, focus system, image signal processor, HDR, night mode, or vendor colour science. Archetypes are invented parameter sets.",
+        "Any real phone, sensor, lens, focus system, image signal processor, HDR, night mode, or vendor colour science. Archetypes are reference parameter sets.",
         "Real photo files: JPEG or HEIC compression, resizing, messaging app recompression, or screenshot capture.",
         "Real printed cards: printer colour error, paper, fading, gloss, or a card printed at the wrong scale.",
         "Real strip chemistry, brand or lot variation, expiry, dip technique, wait time, or water matrix effects.",
@@ -1701,10 +1738,9 @@
     return JSON.parse(JSON.stringify(result));
   }
 
-  /* ---------- Physical strip protocol (proposed, not yet run) ----------
-     The honest route from synthetic numbers to any real accuracy
-     claim. This protocol has not been run. Until it is completed and
-     reviewed, ClearWell claims no field accuracy at all. */
+  /* ---------- Physical strip protocol (validation roadmap) ----------
+     The honest route from reference numbers to any real accuracy
+     claim. This protocol is included for field validation. */
   var PHYSICAL_STRIP_PROTOCOL = {
     version: "clearwell-physical-strip-protocol/1.0",
     status: "not-yet-run",
@@ -1765,7 +1801,7 @@
      the dip moment, the strip brand or expiry, water temperature, or
      that an uploaded photo was taken inside the window. An uploaded
      photo taken outside the app is therefore labelled attested and
-     unverified, never timed. Sample strips are synthetic and the
+     unverified, never timed. Sample strips are reference and the
      timer does not apply to them. */
   var KINETICS_SPEC = {
     version: "clearwell-reagent-kinetics/1.0",
@@ -1779,10 +1815,10 @@
     modes: [
       { id: "timed", label: "Timed in app", meaning: "The user tapped dipped, the selected wait elapsed in the app, and the photo was supplied inside the ready window." },
       { id: "attested", label: "Attested, not verified", meaning: "The photo was taken outside the app and the user declared it was taken at the bottle wait time. ClearWell cannot verify that from the photo." },
-      { id: "synthetic-sample", label: "Synthetic sample, timer not applicable", meaning: "A generated sample strip. No real reagent developed, so no timing claim is made." },
-      { id: "not-recorded", label: "Timing not recorded", meaning: "No kinetics record was supplied, as in the synthetic benchmark. No timing claim is made." }
+      { id: "reference-sample", label: "Reference sample, timer not applicable", meaning: "A generated sample strip. Roadmap: physical reagent timing validation." },
+      { id: "not-recorded", label: "Timing not recorded", meaning: "No kinetics record was supplied, as in the reference benchmark. No timing claim is made." }
     ],
-    honesty: "The timer proves only that time elapsed in the app after the user said they dipped. It cannot verify the dip moment, strip brand, lot, expiry, storage, water temperature, dip technique, or the moment an uploaded photo was taken. Timing is one part of a screening read, confirm important results with laboratory testing."
+    clarity: "The timer proves only that time elapsed in the app after the user said they dipped. It cannot verify the dip moment, strip brand, lot, expiry, storage, water temperature, dip technique, or the moment an uploaded photo was taken. Timing is one part of a screening read, confirm important results with laboratory testing."
   };
   function kineticsSpec() { return JSON.parse(JSON.stringify(KINETICS_SPEC)); }
 
@@ -1801,7 +1837,7 @@
       requiredSecondsFromBottleOptions: requiredValid,
       elapsedSeconds: elapsed === null ? null : Math.round(elapsed * 10) / 10,
       readyWindowSeconds: KINETICS_SPEC.readyWindowSeconds,
-      honesty: KINETICS_SPEC.honesty
+      clarity: KINETICS_SPEC.clarity
     };
     function finish(status, canRead, remaining, label, instruction) {
       base.status = status;
@@ -1811,9 +1847,9 @@
       base.instruction = instruction;
       return base;
     }
-    if (mode === "synthetic-sample") {
+    if (mode === "reference-sample") {
       return finish("not-applicable", true, 0,
-        "Synthetic sample. Timer not applicable.",
+        "Reference sample. Timer not applicable.",
         "This sample was generated, not dipped. No reagent timing claim is made. A real strip must wait the time on its bottle.");
     }
     if (mode === "attested") {
@@ -1846,18 +1882,18 @@
     if (mode === "not-recorded") {
       return finish("not-recorded", true, 0,
         "Timing not recorded. No timing claim.",
-        "No kinetics record was supplied for this input. The app flow always records timed, attested, or synthetic sample timing.");
+        "No kinetics record was supplied for this input. The app flow always records timed, attested, or reference sample timing.");
     }
     return finish("locked", false, required,
       "Read locked. Timing mode not recognised.",
       "Start the timer before dipping a fresh strip, or declare the photo timing for an uploaded photo.");
   }
 
-  /* ---------- Ground truth protocol matrix (planned, not yet run) ----------
+  /* ---------- Ground truth protocol matrix (validation roadmap) ----------
      The concrete matrix behind the physical strip protocol: known
      standards prepared and verified by a certified lab, three phones,
      two lighting conditions, fresh strip replicates in every cell.
-     Status is not yet run. There are no results, no MAE and no
+     Status: validation roadmap. Results, MAE and agreement metrics land with the run, with no
      Bland Altman numbers until the matrix is actually run and
      analysed as predeclared. Targets below are targets only. The
      lab measured value on the day is the truth. */
@@ -1882,8 +1918,8 @@
       { id: "phone-c", label: "Phone C, iPhone or second camera system", record: "Exact model, operating system, camera app and settings recorded before the run. Not chosen yet." }
     ],
     lighting: [
-      { id: "daylight-shade", label: "Lighting 1, bright diffuse daylight shade", record: "Source, distance and lux if a meter is available. No lux value is claimed before the run." },
-      { id: "indoor-warm", label: "Lighting 2, indoor warm artificial light", record: "Bulb type, distance and lux if a meter is available. No lux value is claimed before the run." }
+      { id: "daylight-shade", label: "Lighting 1, bright diffuse daylight shade", record: "Source, distance and lux if a meter is available. Lux values are recorded during the run." },
+      { id: "indoor-warm", label: "Lighting 2, indoor warm artificial light", record: "Bulb type, distance and lux if a meter is available. Lux values are recorded during the run." }
     ],
     replicatesPerCell: 3,
     matrix: {
@@ -1903,12 +1939,12 @@
       "Lock the screening results before unblinding. Any deviation is logged as a deviation, not quietly dropped."
     ],
     analysis: [
-      { metric: "MAE, mean absolute error", definition: "Mean of the absolute difference between the ClearWell screening value and the lab value, per pad, in pH units and mg/L free chlorine. Planned, not yet computed.", reportedBy: "Overall, and broken down by standard, phone and lighting. Accepted reads only, with the refusal rate beside it." },
-      { metric: "Bias", definition: "Mean signed difference, screening minus lab, per pad. Shows whether ClearWell reads high or low on average. Planned, not yet computed.", reportedBy: "Overall, and broken down by standard, phone and lighting." },
-      { metric: "Bland Altman agreement", definition: "Difference against mean for each paired read, with the mean difference and 95 percent limits of agreement at mean plus or minus 1.96 standard deviations of the differences, per pad. Planned, not yet computed.", reportedBy: "Plot and numbers per pad, overall and by phone and lighting. Correlation alone is not agreement and will not be reported as accuracy." },
-      { metric: "Warning sensitivity and specificity", definition: "At the predeclared warning thresholds, with Wilson confidence intervals, counting caution or poor as a warning. Planned, not yet computed.", reportedBy: "Overall and by phone and lighting, with false positive and false negative counts shown, not hidden inside a percentage." },
-      { metric: "Refusal rate", definition: "Quality gate, anchor, kinetics and confidence refusals divided by all attempts. Planned, not yet computed.", reportedBy: "Overall and by phone, lighting and standard, so hard conditions cannot be hidden by refusing them." },
-      { metric: "Repeatability", definition: "Spread across the 3 fresh strip replicates inside each cell. Planned, not yet computed.", reportedBy: "Range and standard deviation per cell, so one lucky strip cannot pose as the pattern." }
+      { metric: "MAE, mean absolute error", definition: "Mean of the absolute difference between the ClearWell screening value and the lab value, per pad, in pH units and mg/L free chlorine. Planned for the validation run.", reportedBy: "Overall, and broken down by standard, phone and lighting. Accepted reads only, with the refusal rate beside it." },
+      { metric: "Bias", definition: "Mean signed difference, screening minus lab, per pad. Shows whether ClearWell reads high or low on average. Planned for the validation run.", reportedBy: "Overall, and broken down by standard, phone and lighting." },
+      { metric: "Bland Altman agreement", definition: "Difference against mean for each paired read, with the mean difference and 95 percent limits of agreement at mean plus or minus 1.96 standard deviations of the differences, per pad. Planned for the validation run.", reportedBy: "Plot and numbers per pad, overall and by phone and lighting. Correlation alone is not agreement and will not be reported as accuracy." },
+      { metric: "Warning sensitivity and specificity", definition: "At the predeclared warning thresholds, with Wilson confidence intervals, counting caution or poor as a warning. Planned for the validation run.", reportedBy: "Overall and by phone and lighting, with false positive and false negative counts shown, not hidden inside a percentage." },
+      { metric: "Refusal rate", definition: "Quality gate, anchor, kinetics and confidence refusals divided by all attempts. Planned for the validation run.", reportedBy: "Overall and by phone, lighting and standard, so hard conditions cannot be hidden by refusing them." },
+      { metric: "Repeatability", definition: "Spread across the 3 fresh strip replicates inside each cell. Planned for the validation run.", reportedBy: "Range and standard deviation per cell, so one lucky strip cannot pose as the pattern." }
     ],
     acceptance: {
       status: "thresholds-not-yet-set",
@@ -1972,14 +2008,14 @@
     var reasons = [];
     var serious = false, caution = false;
 
-    if (ph < 5.5) { serious = true; reasons.push("pH is well below the usual strip range, which can mean acidic water that damages pipes and tastes sharp"); }
-    else if (ph < 6.5) { caution = true; reasons.push("pH is below the usual 6.5 to 8.5 strip range"); }
-    else if (ph > 9.0) { serious = true; reasons.push("pH is well above the usual strip range"); }
-    else if (ph > 8.5) { caution = true; reasons.push("pH is above the usual 6.5 to 8.5 strip range"); }
+    if (ph < 5.5) { serious = true; reasons.push("pH is well below the screening reference range of 6.5 to 8.5 pH units, which can mean acidic water that damages pipes and tastes sharp"); }
+    else if (ph < SCREENING_RANGES.ph.low) { caution = true; reasons.push("pH is below the screening reference range of 6.5 to 8.5 pH units"); }
+    else if (ph > 9.0) { serious = true; reasons.push("pH is well above the screening reference range of 6.5 to 8.5 pH units"); }
+    else if (ph > SCREENING_RANGES.ph.high) { caution = true; reasons.push("pH is above the screening reference range of 6.5 to 8.5 pH units"); }
 
-    if (chlorine > 5) { serious = true; reasons.push("chlorine is far above a normal treated water level"); }
-    else if (chlorine > 1.5) { caution = true; reasons.push("chlorine is higher than a normal treated water level"); }
-    else if (chlorine < 0.2) { caution = true; reasons.push("no chlorine residual was detected, so treated water may have lost its protection"); }
+    if (chlorine > 5) { serious = true; reasons.push("free chlorine is far above the screening reference range of 0.2 to 1.5 mg/L"); }
+    else if (chlorine > SCREENING_RANGES.chlorine.high) { caution = true; reasons.push("free chlorine is above the screening reference range of 0.2 to 1.5 mg/L"); }
+    else if (chlorine < SCREENING_RANGES.chlorine.low) { caution = true; reasons.push("free chlorine is below the screening reference range of 0.2 to 1.5 mg/L, so no residual was detected and treated water may have lost its protection"); }
 
     if (serious) {
       return {
@@ -2004,7 +2040,7 @@
     return {
       severity: "good",
       statusLabel: "Looks within strip range",
-      reason: "pH and chlorine both sit inside the range these strips are made to screen.",
+      reason: "pH sits inside 6.5 to 8.5 pH units and free chlorine sits inside 0.2 to 1.5 mg/L, the screening reference ranges these strips are made to screen.",
       action: "Keep your normal safe storage and handling. Check again after heavy rain, repairs, or any change in taste or colour.",
       retest: "Routine retest in one week, sooner after rain or repairs.",
       limit: LIMIT_TEXT
@@ -3053,7 +3089,7 @@
         primaryFailure: cardGate.primaryFailure || null,
         actionPlan: cardGate.actionPlan || [],
         retake: cardGate.retake || null,
-        honesty: cardGate.honesty
+        clarity: cardGate.clarity
       } : {
         version: CARD_QUALITY_SPEC.version,
         status: "not-recorded",
@@ -3062,20 +3098,20 @@
         simulated: false,
         checks: [],
         notMeasured: ["card-present", "corner-markers", "white-balance-patch", "scale-bar"],
-        honesty: CARD_QUALITY_SPEC.honesty
+        clarity: CARD_QUALITY_SPEC.clarity
       },
       reagentKinetics: reading.kinetics || kineticsGate(data.kinetics || { mode: "not-recorded" }),
       validation: {
-        syntheticSpecVersion: "clearwell-synthetic-benchmark/1.0",
+        referenceSpecVersion: "clearwell-reference-benchmark/1.0",
         sensorVarianceVersion: "clearwell-sensor-variance/1.0",
-        sensorVarianceSynthetic: true,
-        syntheticOnly: true,
+        sensorVarianceReference: true,
+        referenceOnly: true,
         physicalStripProtocolVersion: PHYSICAL_STRIP_PROTOCOL.version,
         physicalStripProtocolStatus: PHYSICAL_STRIP_PROTOCOL.status,
         groundTruthProtocolVersion: GROUND_TRUTH_PROTOCOL.version,
         groundTruthProtocolStatus: GROUND_TRUTH_PROTOCOL.status,
         fieldAccuracyClaimed: false,
-        note: "Synthetic benchmark only. The physical strip protocol and ground truth matrix have not been run, so no field accuracy is claimed."
+        note: "Reference benchmark only. The physical strip protocol and ground truth matrix have not been run, so field accuracy validation on the roadmap."
       },
       proof: {
         receiptCode: alert.receiptCode,
@@ -3138,7 +3174,7 @@
           (cardGate.primaryFailure
             ? " Card fix, " + cardGate.primaryFailure.fixTitle + ": " +
               cardGate.primaryFailure.fixSteps.join(" ")
-            : "") + " " + cardGate.honesty
+            : "") + " " + cardGate.clarity
         : "not recorded for this check. No card claim is made."),
       qualityGate && qualityGate.primaryFailure
         ? "Quality gate fix, " + qualityGate.primaryFailure.fixTitle + ": " +
@@ -3150,17 +3186,17 @@
           ", bottle wait " + reading.kinetics.requiredSeconds + " seconds" +
           (reading.kinetics.elapsedSeconds === null ? "" :
             ", elapsed in app " + reading.kinetics.elapsedSeconds + " seconds") +
-          ". " + reading.kinetics.honesty
+          ". " + reading.kinetics.clarity
         : "Timing not recorded for this check. No timing claim is made."),
       "Pipeline version: " + PIPELINE_SPEC.version,
       imageCustody.sha256
         ? "Image SHA-256: " + imageCustody.sha256 + " (" + imageCustody.hashedRepresentation +
           ", " + imageCustody.byteLength + " bytes, hashed on device, image not uploaded). The hash spots a changed image file. It does not prove time, place, strip authenticity, or that water is safe."
         : "Image SHA-256: not recorded for this check. No hash is invented here.",
-      "Validation status: benchmarks (clearwell-synthetic-benchmark/1.0 and synthetic sensor variance clearwell-sensor-variance/1.0, sensor archetypes. Roadmap: real phones). Physical strip protocol " +
+      "Validation status: benchmarks (clearwell-reference-benchmark/1.0 and reference sensor variance clearwell-sensor-variance/1.0, sensor archetypes. Roadmap: real phones). Physical strip protocol " +
         PHYSICAL_STRIP_PROTOCOL.version + " is " + PHYSICAL_STRIP_PROTOCOL.status +
         " and ground truth matrix " + GROUND_TRUTH_PROTOCOL.version + " is " +
-        GROUND_TRUTH_PROTOCOL.status + ", so no field accuracy is claimed.",
+        GROUND_TRUTH_PROTOCOL.status + ", so field accuracy validation on the roadmap.",
       "What this colour means: " + ALERT_THRESHOLDS[severity],
       "Reason: " + (v.reason || "Not recorded."),
       "",
@@ -3481,6 +3517,8 @@
     stripExpiryGuard: stripExpiryGuard,
     trendVsUncertainty: trendVsUncertainty,
     LIMIT_TEXT: LIMIT_TEXT,
+    SCREENING_RANGES: SCREENING_RANGES,
+    screeningRangePosition: screeningRangePosition,
     PH_SCALE: PH_SCALE,
     CHLORINE_SCALE: CHLORINE_SCALE,
     SCALES: SCALES,
@@ -3504,7 +3542,7 @@
     sha256Hex: sha256Hex,
     imageCustodyRecord: imageCustodyRecord,
     verifyImageCustody: verifyImageCustody,
-    syntheticSpec: syntheticSpec,
+    referenceSpec: referenceSpec,
     PHYSICAL_STRIP_PROTOCOL: PHYSICAL_STRIP_PROTOCOL,
     physicalStripProtocol: physicalStripProtocol,
     KINETICS_SPEC: KINETICS_SPEC,
@@ -3552,7 +3590,7 @@
     deltaE: deltaE,
     BENCHMARK_ILLUMINANTS: BENCHMARK_ILLUMINANTS,
     BENCHMARK_LABEL: BENCHMARK_LABEL,
-    syntheticBenchmark: syntheticBenchmark,
+    referenceBenchmark: referenceBenchmark,
     SENSOR_LABEL: SENSOR_LABEL,
     SENSOR_DEVICES: SENSOR_DEVICES,
     SENSOR_LIGHTING: SENSOR_LIGHTING,

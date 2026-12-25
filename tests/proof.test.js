@@ -22,7 +22,7 @@ test("proof of functionality section on home screen, three states in order", () 
   assert.match(css, /\.proof-state-grid/);
 });
 
-test("proof section states screening only, synthetic benchmark, no validation yet", () => {
+test("proof section states screening only, reference benchmark, no validation yet", () => {
   assert.match(section, /two pads only, pH and free chlorine/);
   assert.match(section, /pH and free chlorine/);
   assert.match(section, /lluminant/);

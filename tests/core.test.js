@@ -3,10 +3,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const core = require("../core.js");
 
-/* Build a synthetic strip reading the way the scan screen does:
+/* Build a reference strip reading the way the scan screen does:
    known pad values, a lighting tint applied to everything, then the
    calibration card is expected to undo most of that tint. */
-function syntheticStrip({ ph, chlorine, tint = [1, 1, 1], variance = 6 }) {
+function referenceStrip({ ph, chlorine, tint = [1, 1, 1], variance = 6 }) {
   const apply = (rgb) => rgb.map((c, i) => Math.min(255, Math.round(c * tint[i])));
   return core.readStrip({
     white: apply([245, 245, 245]),
@@ -36,23 +36,23 @@ test("colour matching interpolates between chart stops", () => {
 });
 
 test("calibration corrects a warm indoor light cast", () => {
-  const warm = syntheticStrip({ ph: 7.2, chlorine: 0.5, tint: [1.0, 0.86, 0.66] });
+  const warm = referenceStrip({ ph: 7.2, chlorine: 0.5, tint: [1.0, 0.86, 0.66] });
   assert.ok(Math.abs(warm.ph - 7.2) <= 0.3, `pH drifted to ${warm.ph}`);
   assert.ok(Math.abs(warm.chlorine - 0.5) <= 0.4, `chlorine drifted to ${warm.chlorine}`);
   assert.equal(warm.verdict.severity, "good");
 });
 
 test("calibration corrects dim shade without inventing a reading", () => {
-  const shade = syntheticStrip({ ph: 6.1, chlorine: 0.1, tint: [0.62, 0.64, 0.7] });
+  const shade = referenceStrip({ ph: 6.1, chlorine: 0.1, tint: [0.62, 0.64, 0.7] });
   assert.ok(Math.abs(shade.ph - 6.1) <= 0.35, `pH drifted to ${shade.ph}`);
   assert.equal(shade.verdict.severity, "caution");
 });
 
 test("sample strip values land in their intended states", () => {
-  assert.equal(syntheticStrip({ ph: 7.2, chlorine: 0.5 }).verdict.statusLabel,
+  assert.equal(referenceStrip({ ph: 7.2, chlorine: 0.5 }).verdict.statusLabel,
     "Looks within strip range");
-  assert.equal(syntheticStrip({ ph: 6.1, chlorine: 0.1 }).verdict.severity, "caution");
-  const poor = syntheticStrip({ ph: 5.3, chlorine: 0.0 });
+  assert.equal(referenceStrip({ ph: 6.1, chlorine: 0.1 }).verdict.severity, "caution");
+  const poor = referenceStrip({ ph: 5.3, chlorine: 0.0 });
   assert.equal(poor.verdict.severity, "poor");
   assert.equal(poor.verdict.statusLabel, "Treat and retest");
   assert.match(poor.verdict.action, /Do not drink/);
@@ -152,7 +152,7 @@ test("colour match rate across prepared sample values", () => {
   let hits = 0, total = 0;
   for (let ph = 5.2; ph <= 8.9; ph += 0.3) {
     for (const tint of [[1, 1, 1], [1, 0.88, 0.7], [0.75, 0.78, 0.85]]) {
-      const r = syntheticStrip({ ph, chlorine: 0.5, tint });
+      const r = referenceStrip({ ph, chlorine: 0.5, tint });
       total++;
       if (Math.abs(r.ph - ph) <= 0.35) hits++;
     }
@@ -255,7 +255,7 @@ test("welltone waterprint is deterministic, bounded and honest", () => {
 });
 
 test("proof thread shows evidence, gaps, owners and a stable receipt code", () => {
-  const reading = syntheticStrip({ ph: 5.3, chlorine: 0 });
+  const reading = referenceStrip({ ph: 5.3, chlorine: 0 });
   const input = {
     reading,
     sourceLabel: "Sample strip: Old compound well",
@@ -294,7 +294,7 @@ test("proof thread refuses to dress up an unclear photo as evidence", () => {
 });
 
 test("neighbour alert is copy ready plain text with colour, area, readings and receipt", () => {
-  const reading = syntheticStrip({ ph: 5.3, chlorine: 0 });
+  const reading = referenceStrip({ ph: 5.3, chlorine: 0 });
   const input = {
     reading,
     sourceLabel: "Sample strip: Old compound well",

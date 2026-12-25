@@ -89,3 +89,50 @@
 }
 
 .scan-guidance, .manual-fallback, .history-panel, .interval-card { scroll-margin-top: 96px; }
+
+/* Review fix 2, 25 Dec 2026: screening reference ranges with units,
+   capture checklist before the scan frame, disclaimer above result.
+   Additive only, inside the locked white original design. */
+.range-panel, .capture-checklist {
+  background: #ffffff; border: 1px solid #cdeadd; border-radius: 20px;
+  padding: 22px; margin: 28px 0; box-shadow: 0 8px 24px rgba(7, 51, 43, .06);
+  color: #17332d; text-align: left;
+}
+.range-panel h2, .capture-checklist h2 { color: #07332b; margin: 4px 0 8px; }
+.range-panel-head p, .capture-checklist .side-note { color: #33524b; line-height: 1.5; }
+.range-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+@media (max-width: 640px) { .range-grid { grid-template-columns: 1fr; } }
+.range-card {
+  background: #fbfdfc; border: 1px solid #cdeadd; border-radius: 16px;
+  padding: 16px; color: #33524b; line-height: 1.5;
+}
+.range-card h3 { color: #07332b; margin: 0 0 6px; }
+.range-card p { margin: 0 0 10px; }
+.range-value { font-size: 1.7rem; font-weight: 850; color: #07332b; }
+.range-value small { font-size: .95rem; font-weight: 700; color: #5a7268; }
+.range-scale {
+  position: relative; height: 14px; border-radius: 999px; margin: 4px 0 6px;
+  border: 1px solid rgba(7, 51, 43, .18);
+}
+.range-scale-ph { background: linear-gradient(90deg, #e46628, #e8b234, #c4c642, #80ba5c, #40a670, #2c948c, #3072a6, #4258aa); }
+.range-scale-cl { background: linear-gradient(90deg, #f2f0e0, #eadeac, #e8c670, #e0a644, #d48232, #c65e2a, #aa3e2e); }
+.range-band {
+  position: absolute; top: -4px; bottom: -4px; border: 2.5px solid #07332b;
+  border-radius: 8px; background: rgba(255, 255, 255, .22); box-sizing: border-box;
+}
+.range-band-ph { left: 37.5%; width: 50%; }
+.range-band-cl { left: 2%; width: 13%; min-width: 26px; }
+.lab-roadmap { border-top: 1px solid #cdeadd; padding-top: 14px; }
+.lab-roadmap h3 { color: #07332b; margin: 0 0 10px; }
+.capture-checklist { margin: 18px 0 22px; }
+.capture-checklist .guidance-list { margin-top: 12px; }
+.range-line { color: #33524b; margin: 6px 0; line-height: 1.45; }
+.range-line strong { color: #07332b; }
+.scale-ticks {
+  display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  color: #5a7268; font-size: .82rem; font-weight: 650; margin: 6px 0 0;
+}
+.reading-card .scale-ticks { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .range-panel, .capture-checklist, .range-card { transition: none; }
+}

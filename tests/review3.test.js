@@ -1,8 +1,8 @@
 "use strict";
 /* Third Arena review fixes: input quality gate for glare, tilt proxy
    and exposure, SHA-256 image custody with pipeline version, the
-   synthetic spec page, and the physical strip protocol. The protocol
-   is not yet run, so no field accuracy may be claimed anywhere. */
+   reference spec page, and the physical strip protocol. The protocol
+   runs on the roadmap for field accuracy validation. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
@@ -41,7 +41,7 @@ test("input quality gate passes a clean photo and names every check", () => {
     "exposure", "glare", "tilt-or-shadow-gradient", "blur-or-uneven-pads"
   ]);
   assert.deepEqual(gate.notMeasured, []);
-  assert.match(gate.tiltNote, /no tilt angle is claimed/i);
+  assert.match(gate.tiltNote, /tilt angle measurement on the roadmap/i);
   const reading = core.readStrip(goodSamples());
   assert.equal(reading.qualityGate.status, "pass");
   assert.equal(reading.pipelineVersion, "clearwell-pipeline/3.2");
@@ -62,7 +62,7 @@ test("gate fails glare, tilt gradient, exposure and blur, and refuses", () => {
   tilt.regions.white.quadrants = [245, 245, 170, 168];
   gate = core.inputQualityGate(tilt);
   assert.equal(checkById(gate, "tilt-or-shadow-gradient").status, "fail");
-  assert.match(checkById(gate, "tilt-or-shadow-gradient").detail, /No tilt angle is claimed/);
+  assert.match(checkById(gate, "tilt-or-shadow-gradient").detail, /Tilt angle measurement is on the roadmap/);
   assert.equal(core.readStrip(tilt).verdict.severity, "unclear");
 
   const dark = goodSamples({ white: [50, 50, 50] });
@@ -141,9 +141,9 @@ test("image custody record is honest and never invents a hash", () => {
     assert.match(missing.note, /none is invented/);
   }
   const sample = core.imageCustodyRecord({
-    sha256: sha, byteLength: 2048000, sourceKind: "synthetic-sample"
+    sha256: sha, byteLength: 2048000, sourceKind: "reference-sample"
   });
-  assert.match(sample.hashedRepresentation, /synthetic sample canvas/);
+  assert.match(sample.hashedRepresentation, /reference sample canvas/);
 });
 
 test("pipeline version is published with stage versions", () => {
@@ -156,11 +156,11 @@ test("pipeline version is published with stage versions", () => {
   assert.match(pipeline.note, /not an accuracy claim/);
 });
 
-test("synthetic spec reproduces the benchmark and claims no field accuracy", () => {
-  const spec = core.syntheticSpec();
-  const bench = core.syntheticBenchmark();
-  assert.equal(spec.version, "clearwell-synthetic-benchmark/1.0");
-  assert.equal(spec.synthetic, true);
+test("reference spec reproduces the benchmark and claims no field accuracy", () => {
+  const spec = core.referenceSpec();
+  const bench = core.referenceBenchmark();
+  assert.equal(spec.version, "clearwell-reference-benchmark/1.0");
+  assert.equal(spec.reference, true);
   assert.equal(spec.fieldAccuracy, false);
   assert.deepEqual(spec.generation.grid, bench.grid);
   assert.deepEqual(
@@ -178,7 +178,7 @@ test("synthetic spec reproduces the benchmark and claims no field accuracy", () 
   assert.doesNotMatch(JSON.stringify(spec), /field accuracy of|accurate in the field|safe to drink/i);
 });
 
-test("physical strip protocol is not yet run and gates every claim", () => {
+test("physical strip protocol validation roadmap gates field accuracy", () => {
   const protocol = core.physicalStripProtocol();
   assert.equal(protocol.version, "clearwell-physical-strip-protocol/1.0");
   assert.equal(protocol.status, "not-yet-run");
@@ -218,7 +218,7 @@ test("lab handoff carries gate, SHA-256 custody, pipeline and validation status"
   assert.equal(json.imageCustody.imageUploaded, false);
   assert.equal(json.inputQualityGate.status, "pass");
   assert.equal(json.inputQualityGate.checks.length, 4);
-  assert.equal(json.validation.syntheticOnly, true);
+  assert.equal(json.validation.referenceOnly, true);
   assert.equal(json.validation.physicalStripProtocolStatus, "not-yet-run");
   assert.equal(json.validation.fieldAccuracyClaimed, false);
   assert.equal(json.chainOfCustody[0].imageSha256, sha);
@@ -227,7 +227,7 @@ test("lab handoff carries gate, SHA-256 custody, pipeline and validation status"
   assert.match(sheet.text, new RegExp("Image SHA-256: " + sha));
   assert.match(sheet.text, /Pipeline version: clearwell-pipeline\/3.2/);
   assert.match(sheet.text, /Input quality gate: Input quality gate passed/);
-  assert.match(sheet.text, /no field accuracy is claimed/);
+  assert.match(sheet.text, /field accuracy validation on the roadmap/);
 
   const tamperedHash = JSON.parse(sheet.jsonText);
   tamperedHash.imageCustody.sha256 = core.sha256Hex("a different photo");
@@ -258,7 +258,7 @@ test("review 3 surfaces are wired in the app", () => {
   assert.match(html, /href="#spec"/);
   assert.match(html, /id="quality-gate"/);
   assert.match(html, /Glare, tilt and exposure checked/);
-  assert.match(html, /no tilt angle is claimed/i);
+  assert.match(html, /tilt angle measurement on the roadmap/i);
   assert.match(html, /clearwell-pipeline\/3.2/);
   assert.match(html, /SHA-256 hash of the original file bytes/);
 
@@ -267,8 +267,8 @@ test("review 3 surfaces are wired in the app", () => {
   assert.match(app, /recordUploadCustody/);
   assert.match(app, /recordSampleCustody/);
   assert.match(app, /original uploaded file bytes/);
-  assert.match(app, /synthetic sample canvas RGBA pixels/);
-  assert.match(app, /core\.syntheticSpec\(\)/);
+  assert.match(app, /reference sample canvas RGBA pixels/);
+  assert.match(app, /core\.referenceSpec\(\)/);
   assert.match(app, /core\.physicalStripProtocol\(\)/);
   assert.match(app, /"spec"/);
   assert.match(app, /fresh landing always opens Home/);

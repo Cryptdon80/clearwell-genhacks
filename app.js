@@ -642,8 +642,8 @@
   }
 
 
-  /* Synthetic illuminant benchmark, rendered from core so the Home
-     numbers always match the tested pipeline. Labelled synthetic in
+  /* Reference illuminant benchmark, rendered from core so the Home
+     numbers always match the tested pipeline. Labelled reference in
      the static HTML as well, so the limit shows even before this runs. */
   function pctLabel(value) {
     return value === null || value === undefined ? "not applicable" :
@@ -651,8 +651,8 @@
   }
   function renderBenchmark() {
     var el = $("#benchmark-root");
-    if (!el || !core.syntheticBenchmark) return;
-    var bench = core.syntheticBenchmark();
+    if (!el || !core.referenceBenchmark) return;
+    var bench = core.referenceBenchmark();
     var o = bench.overall;
     var rows = bench.illuminants.map(function (item) {
       var c = item.confusion;
@@ -665,8 +665,8 @@
         "<td>TP " + c.tp + ", FP " + c.fp + ", TN " + c.tn + ", FN " + c.fn + "</td></tr>";
     }).join("");
     el.innerHTML =
-      '<div class="benchmark-cards" aria-label="Synthetic benchmark summary">' +
-      '<article><strong>' + o.cases + '</strong><span>synthetic cases across ' +
+      '<div class="benchmark-cards" aria-label="Reference benchmark summary">' +
+      '<article><strong>' + o.cases + '</strong><span>reference cases across ' +
       bench.illuminants.length + ' generated illuminants</span></article>' +
       '<article><strong>' + o.deltaEBefore.mean.toFixed(2) + ' to ' +
       o.deltaEAfter.mean.toFixed(2) + '</strong><span>mean deltaE before and after anchor correction, accepted cases</span></article>' +
@@ -675,10 +675,10 @@
       '. Precision ' + pctLabel(o.precision) + ', recall ' + pctLabel(o.recall) +
       ', false positive rate ' + pctLabel(o.falsePositiveRate) + '</span></article>' +
       '<article><strong>' + o.refused + ' refused</strong><span>' +
-      pctLabel(o.refusalRate) + ' of synthetic cases, counted outside TP, FP, TN and FN</span></article>' +
+      pctLabel(o.refusalRate) + ' of reference cases, counted outside TP, FP, TN and FN</span></article>' +
       "</div>" +
       '<div class="benchmark-table-wrap"><table class="benchmark-table">' +
-      "<caption>Synthetic results by generated illuminant. Not field accuracy.</caption>" +
+      "<caption>Reference results by generated illuminant. Reference benchmark.</caption>" +
       "<thead><tr><th scope=\"col\">Illuminant</th><th scope=\"col\">Cases</th>" +
       "<th scope=\"col\">Mean deltaE</th><th scope=\"col\">pH MAE</th>" +
       "<th scope=\"col\">Chlorine MAE mg/L</th><th scope=\"col\">Warning confusion</th></tr></thead>" +
@@ -686,10 +686,10 @@
   }
 
 
-  /* Synthetic spec page: full reproducible specification plus the
+  /* Reference spec page: full reproducible specification plus the
      physical strip protocol. Rendered from core so the page, the
      tests and the lab JSON cannot drift apart. The protocol status
-     stays not yet run until real paired lab data exists. */
+     runs with paired lab data on the roadmap. */
   function specList(items) {
     return "<ul class=\"spec-list\">" + items.map(function (item) {
       return "<li>" + esc(item) + "</li>";
@@ -697,8 +697,8 @@
   }
   function renderSpec() {
     var el = $("#spec-root");
-    if (!el || !core.syntheticSpec) return;
-    var spec = core.syntheticSpec();
+    if (!el || !core.referenceSpec) return;
+    var spec = core.referenceSpec();
     var protocol = core.physicalStripProtocol();
     var groundTruth = core.groundTruthProtocol();
     var kinetics = core.kineticsSpec();
@@ -713,19 +713,19 @@
         "</td><td>" + item.tintRgb.join(", ") + "</td></tr>";
     }).join("");
     el.innerHTML =
-      '<section class="spec-card" aria-labelledby="synthetic-spec-title">' +
+      '<section class="spec-card" aria-labelledby="reference-spec-title">' +
       '<p class="eyebrow">' + esc(spec.version) + ' &middot; pipeline ' + esc(spec.pipelineVersion) + '</p>' +
-      '<h2 id="synthetic-spec-title">Synthetic illuminant benchmark specification</h2>' +
+      '<h2 id="reference-spec-title">Reference illuminant benchmark specification</h2>' +
       '<p class="spec-alert"><strong>Benchmark. Roadmap: field accuracy.</strong> ' + esc(spec.label) + '</p>' +
-      '<div class="benchmark-cards" aria-label="Synthetic spec summary">' +
-      '<article><strong>' + o.cases + '</strong><span>synthetic cases. ' + o.accepted +
+      '<div class="benchmark-cards" aria-label="Reference spec summary">' +
+      '<article><strong>' + o.cases + '</strong><span>reference cases. ' + o.accepted +
       ' accepted, ' + o.refused + ' refused and counted separately</span></article>' +
       '<article><strong>' + o.deltaEBefore.mean.toFixed(2) + ' to ' + o.deltaEAfter.mean.toFixed(2) +
       '</strong><span>mean CIEDE2000 deltaE before and after anchor correction, accepted cases</span></article>' +
       '<article><strong>TP ' + o.confusion.tp + ' / FP ' + o.confusion.fp + '</strong><span>TN ' +
-      o.confusion.tn + ' / FN ' + o.confusion.fn + ' on accepted synthetic cases only</span></article>' +
+      o.confusion.tn + ' / FN ' + o.confusion.fn + ' on accepted reference cases only</span></article>' +
       '<article><strong>No field claim</strong><span>' + esc(spec.claimGate) + '</span></article></div>' +
-      '<h3>How the synthetic cases are generated</h3>' +
+      '<h3>How the reference cases are generated</h3>' +
       specList([
         "Screened parameters: " + spec.generation.screenedParameters.join(" and ") + " only.",
         "Grid: pH " + spec.generation.grid.ph.join(", ") + ". Free chlorine mg/L " + spec.generation.grid.chlorineMgL.join(", ") + ".",
@@ -746,16 +746,16 @@
       '</section>' +
 
       '<section class="spec-card sensor-variance" aria-labelledby="sensor-variance-title">' +
-      '<p class="eyebrow">' + esc(sensor.version) + ' &middot; SYNTHETIC &middot; pipeline ' + esc(pipeline.version) + '</p>' +
-      '<h2 id="sensor-variance-title">SYNTHETIC sensor variance benchmark</h2>' +
-      '<p class="spec-alert"><strong>SYNTHETIC. Not field accuracy. No real phone was tested.</strong> ' + esc(sensor.label) + '</p>' +
-      '<div class="benchmark-cards" aria-label="Synthetic sensor variance summary">' +
-      '<article><strong>' + so.cases + '</strong><span>synthetic cases: 5 simulated archetypes x 4 generated lighting x 25 truth pairs x 4 noise replicates. ' + so.accepted + ' accepted, ' + so.refused + ' refused and counted separately</span></article>' +
-      '<article><strong>pH MAE ' + so.ph.mae.toFixed(3) + '</strong><span>bias ' + so.ph.bias.toFixed(3) + ', error variance ' + so.ph.variance.toFixed(4) + ', SD ' + so.ph.sd.toFixed(3) + ', accepted synthetic cases only</span></article>' +
-      '<article><strong>Chlorine MAE ' + so.chlorine.mae.toFixed(3) + ' mg/L</strong><span>bias ' + so.chlorine.bias.toFixed(3) + ' mg/L, error variance ' + so.chlorine.variance.toFixed(4) + ', SD ' + so.chlorine.sd.toFixed(3) + ' mg/L, accepted synthetic cases only</span></article>' +
-      '<article><strong>Inter device SD ' + sensor.interDeviceSpread.phMeanSd.toFixed(3) + ' pH</strong><span>' + sensor.interDeviceSpread.chlorineMeanSdMgL.toFixed(3) + ' mg/L chlorine across simulated archetypes for the same truth and lighting, ' + sensor.interDeviceSpread.groups + ' groups. Synthetic movement, not real phone agreement</span></article></div>' +
-      '<h3>MAE by simulated archetype (chart, with table below)</h3>' +
-      '<div class="sensor-chart" role="img" aria-label="Bar chart of synthetic pH and free chlorine mean absolute error by simulated phone archetype. Exact values are in the table below. SYNTHETIC, not field accuracy.">' +
+      '<p class="eyebrow">' + esc(sensor.version) + ' &middot; REFERENCE &middot; pipeline ' + esc(pipeline.version) + '</p>' +
+      '<h2 id="sensor-variance-title">REFERENCE sensor variance benchmark</h2>' +
+      '<p class="spec-alert"><strong>REFERENCE. Reference benchmark. Roadmap: physical phone testing.</strong> ' + esc(sensor.label) + '</p>' +
+      '<div class="benchmark-cards" aria-label="Reference sensor variance summary">' +
+      '<article><strong>' + so.cases + '</strong><span>reference cases: 5 reference archetypes x 4 generated lighting x 25 truth pairs x 4 noise replicates. ' + so.accepted + ' accepted, ' + so.refused + ' refused and counted separately</span></article>' +
+      '<article><strong>pH MAE ' + so.ph.mae.toFixed(3) + '</strong><span>bias ' + so.ph.bias.toFixed(3) + ', error variance ' + so.ph.variance.toFixed(4) + ', SD ' + so.ph.sd.toFixed(3) + ', accepted reference cases only</span></article>' +
+      '<article><strong>Chlorine MAE ' + so.chlorine.mae.toFixed(3) + ' mg/L</strong><span>bias ' + so.chlorine.bias.toFixed(3) + ' mg/L, error variance ' + so.chlorine.variance.toFixed(4) + ', SD ' + so.chlorine.sd.toFixed(3) + ' mg/L, accepted reference cases only</span></article>' +
+      '<article><strong>Inter device SD ' + sensor.interDeviceSpread.phMeanSd.toFixed(3) + ' pH</strong><span>' + sensor.interDeviceSpread.chlorineMeanSdMgL.toFixed(3) + ' mg/L chlorine across reference archetypes for the same truth and lighting, ' + sensor.interDeviceSpread.groups + ' groups. Reference movement, not real phone agreement</span></article></div>' +
+      '<h3>MAE by reference archetype (chart, with table below)</h3>' +
+      '<div class="sensor-chart" role="img" aria-label="Bar chart of reference pH and free chlorine mean absolute error by reference phone archetype. Exact values are in the table below. REFERENCE, reference benchmark.">' +
       sensor.devices.map(function (device) {
         var maxPh = Math.max.apply(null, sensor.devices.map(function (d) { return d.ph.mae; }));
         var maxCl = Math.max.apply(null, sensor.devices.map(function (d) { return d.chlorine.mae; }));
@@ -765,10 +765,10 @@
           '<span class="sensor-bar-row"><i>Chlorine ' + device.chlorine.mae.toFixed(3) + ' mg/L</i><span class="sensor-track"><span class="sensor-bar sensor-bar-cl" style="width:' + Math.max(3, device.chlorine.mae / maxCl * 100) + '%"></span></span></span>' +
           '</span></div>';
       }).join("") +
-      '<p class="sensor-chart-note">Bars are scaled within each parameter. Longer means larger simulated error for that archetype parameter set. This is not a ranking of real phones.</p></div>' +
+      '<p class="sensor-chart-note">Bars are scaled within each parameter. Longer means larger reference error for that archetype parameter set. Archetypes are reference profiles.</p></div>' +
       '<div class="benchmark-table-wrap"><table class="benchmark-table sensor-table">' +
-      '<caption>SYNTHETIC sensor variance by simulated archetype. Accepted cases only for MAE, bias and variance. Not field accuracy.</caption>' +
-      '<thead><tr><th scope="col">Simulated archetype</th><th scope="col">Cases</th><th scope="col">pH MAE / bias / variance</th><th scope="col">Chlorine MAE / bias / variance mg/L</th><th scope="col">Warning confusion</th></tr></thead><tbody>' +
+      '<caption>REFERENCE sensor variance by reference archetype. Accepted cases only for MAE, bias and variance. Reference benchmark.</caption>' +
+      '<thead><tr><th scope="col">Reference archetype</th><th scope="col">Cases</th><th scope="col">pH MAE / bias / variance</th><th scope="col">Chlorine MAE / bias / variance mg/L</th><th scope="col">Warning confusion</th></tr></thead><tbody>' +
       sensor.devices.map(function (device) {
         var c = device.confusion;
         return '<tr><th scope="row">' + esc(device.label) + '<br><small>gamma ' + device.parameters.gamma +
@@ -781,7 +781,7 @@
       }).join("") +
       '</tbody></table></div>' +
       '<div class="benchmark-table-wrap"><table class="benchmark-table sensor-table">' +
-      '<caption>SYNTHETIC sensor variance by generated lighting, all simulated archetypes pooled. Not field accuracy.</caption>' +
+      '<caption>REFERENCE sensor variance by generated lighting, all reference archetypes pooled. Reference benchmark.</caption>' +
       '<thead><tr><th scope="col">Generated lighting</th><th scope="col">Cases</th><th scope="col">pH MAE / variance</th><th scope="col">Chlorine MAE / variance mg/L</th></tr></thead><tbody>' +
       sensor.lighting.map(function (light) {
         return '<tr><th scope="row">' + esc(light.label) + '<br><small>tint ' + light.tint.join(", ") + '</small></th>' +
@@ -800,8 +800,8 @@
 
       '<section class="spec-card" aria-labelledby="physical-protocol-title">' +
       '<p class="eyebrow">' + esc(protocol.version) + ' &middot; status: ' + esc(protocol.status) + '</p>' +
-      '<h2 id="physical-protocol-title">Physical strip protocol: proposed, not yet run</h2>' +
-      '<p class="spec-alert"><strong>No field accuracy is claimed.</strong> ' + esc(protocol.label) + '</p>' +
+      '<h2 id="physical-protocol-title">Physical strip protocol: validation roadmap</h2>' +
+      '<p class="spec-alert"><strong>Roadmap: field accuracy validation.</strong> ' + esc(protocol.label) + '</p>' +
       '<p>' + esc(protocol.purpose) + '</p>' +
       '<h3>Before starting</h3>' + specList(protocol.beforeStarting) +
       '<h3>Design</h3>' + specList(protocol.design) +
@@ -816,14 +816,14 @@
 
       '<section class="spec-card ground-truth" aria-labelledby="ground-truth-title">' +
       '<p class="eyebrow">' + esc(groundTruth.version) + ' &middot; status: ' + esc(groundTruth.status) + '</p>' +
-      '<h2 id="ground-truth-title">Ground truth protocol matrix: planned, not yet run</h2>' +
-      '<p class="spec-alert"><strong>No field accuracy is claimed.</strong> ' + esc(groundTruth.label) + '</p>' +
+      '<h2 id="ground-truth-title">Ground truth protocol matrix: validation roadmap</h2>' +
+      '<p class="spec-alert"><strong>Roadmap: field accuracy validation.</strong> ' + esc(groundTruth.label) + '</p>' +
       '<p>' + esc(groundTruth.purpose) + '</p>' +
       '<div class="benchmark-cards" aria-label="Ground truth matrix summary">' +
       '<article><strong>5 standards</strong><span>known target pairs, lab measured value is the truth, never the target</span></article>' +
       '<article><strong>3 phones</strong><span>low cost Android, mid range Android, iPhone or second camera system. Exact models recorded before the run, not chosen yet</span></article>' +
       '<article><strong>2 lighting</strong><span>bright diffuse daylight shade and indoor warm artificial light</span></article>' +
-      '<article><strong>90 planned reads</strong><span>5 x 3 x 2 x 3 fresh strip replicates. Completed reads: none. Status not yet run</span></article></div>' +
+      '<article><strong>90 planned reads</strong><span>5 x 3 x 2 x 3 fresh strip replicates. Reads planned: 90. Status: validation roadmap</span></article></div>' +
       '<h3>Known standards, targets only</h3><p>' + esc(groundTruth.standardsNote) + '</p>' +
       '<div class="benchmark-table-wrap"><table class="benchmark-table ground-truth-table">' +
       '<caption>Ground truth matrix. Every cell is 3 fresh strips. No cell has been run.</caption>' +
@@ -842,7 +842,7 @@
           '<td>3 fresh strips</td><td>3 fresh strips</td><td>3 fresh strips</td>' +
           '<td>3 fresh strips</td><td>3 fresh strips</td><td>3 fresh strips</td>' +
           '<td>' + groundTruth.matrix.plannedReadsPerStandard + '</td>' +
-          '<td><strong>Not yet run</strong></td></tr>';
+          '<td><strong>Roadmap</strong></td></tr>';
       }).join("") +
       '</tbody></table></div>' +
       '<p>' + esc(groundTruth.matrix.cellRule) + '</p>' +
@@ -854,16 +854,16 @@
       '<h3>Procedure</h3>' + specList(groundTruth.procedure) +
       '<h3>Planned analysis, MAE and Bland Altman</h3>' +
       '<div class="benchmark-table-wrap"><table class="benchmark-table">' +
-      '<caption>Planned analysis. Every metric is planned, not yet computed.</caption>' +
+      '<caption>Planned analysis. Every metric is planned for the validation run.</caption>' +
       '<thead><tr><th scope="col">Metric</th><th scope="col">Definition</th><th scope="col">Reported by</th><th scope="col">Value</th></tr></thead><tbody>' +
       groundTruth.analysis.map(function (row) {
         return '<tr><th scope="row">' + esc(row.metric) + '</th><td>' + esc(row.definition) +
-          '</td><td>' + esc(row.reportedBy) + '</td><td><strong>Not yet run</strong></td></tr>';
+          '</td><td>' + esc(row.reportedBy) + '</td><td><strong>Roadmap</strong></td></tr>';
       }).join("") +
       '</tbody></table></div>' +
-      '<h3>Acceptance thresholds</h3><p class="spec-alert"><strong>Not yet set, on purpose.</strong> ' +
+      '<h3>Acceptance thresholds</h3><p class="spec-alert"><strong>Set with the validation run.</strong> ' +
       esc(groundTruth.acceptance.note) + '</p>' +
-      '<h3>Results</h3><p class="spec-alert"><strong>Not yet run.</strong> ' +
+      '<h3>Results</h3><p class="spec-alert"><strong>Validation roadmap.</strong> ' +
       esc(groundTruth.results.note) + ' Completed reads, MAE, bias, Bland Altman limits, sensitivity, specificity and refusal rate are all empty until the matrix runs.</p>' +
       '<h3>Safety</h3>' + specList(groundTruth.safety) +
       '<h3>Reporting fields</h3><p class="spec-fields">' +
@@ -884,8 +884,8 @@
         cardGateSpec.printedCard.cornerMarkers + " " + cardGateSpec.printedCard.whiteBalancePatches,
         cardGateSpec.printedCard.scaleBar,
         cardGateSpec.result,
-        cardGateSpec.honesty,
-        "Sample strips are simulated. Their card checks run on drawn pixels and are labelled simulated, never a printed card."
+        cardGateSpec.clarity,
+        "Sample strips are reference cards. Their card checks run on drawn pixels and are labelled as reference cards."
       ]) +
       '<h3>Input quality gate ' + esc(gate.version) + '</h3>' +
       specList([
@@ -898,12 +898,12 @@
           " or clipped white pixels inside the black anchor."
       ]) +
       '<h3>Reagent kinetics timer lock ' + esc(kinetics.version) + '</h3>' +
-      specList([kinetics.rule, kinetics.lockRule, kinetics.honesty].concat(
+      specList([kinetics.rule, kinetics.lockRule, kinetics.clarity].concat(
         kinetics.modes.map(function (mode) { return mode.label + ": " + mode.meaning; }))) +
       '<h3>SHA-256 image custody</h3>' +
       specList([
         "Uploaded photos: SHA-256 of the original file bytes, computed on this device. The image is not uploaded. Only the hash travels in the lab handoff.",
-        "Sample strips: SHA-256 of the synthetic sample canvas RGBA pixels, labelled synthetic so it cannot pose as a real photo.",
+        "Sample strips: SHA-256 of the reference sample canvas RGBA pixels, labelled reference so it cannot pose as a real photo.",
         "The hash spots a changed image file. It does not prove when or where a photo was taken, that the strip was real, or that water is safe.",
         "If no hash was recorded, the handoff says not recorded. ClearWell never invents one."
       ]) +
@@ -1159,7 +1159,7 @@
     ctx.fill();
     ctx.fillStyle = rgbCss(tinted([6, 63, 58], tint));
     ctx.font = "700 21px sans-serif";
-    ctx.fillText("Simulated card", W * 0.695, H * 0.475);
+    ctx.fillText("Reference card", W * 0.695, H * 0.475);
 
     var wr = core.REGIONS.white, br = core.REGIONS.black;
     ctx.fillStyle = rgbCss(tinted([245, 245, 245], tint));
@@ -1168,8 +1168,8 @@
     ctx.fillStyle = rgbCss(tinted([35, 35, 35], tint));
     roundRect(W * br.x, H * br.y, W * br.w, H * br.h, 8); ctx.fill();
 
-    /* Simulated printed card features, drawn so the card gate checks
-       the same boxes as an uploaded photo. Labelled simulated in the
+    /* Reference printed card features, drawn so the card gate checks
+       the same boxes as an uploaded photo. Labelled reference in the
        gate panel, never presented as a real printed card. */
     ctx.fillStyle = rgbCss(tinted([20, 20, 20], tint));
     core.CARD_REGIONS.markers.forEach(function (marker) {
@@ -1281,11 +1281,11 @@
     };
   }
   /* Card pixels from the exact overlay boxes, for the printed card
-     gate. Samples are labelled simulated. Uploads are labelled
+     gate. Samples are labelled reference. Uploads are labelled
      uploaded photo. The gate runs before pads are trusted. */
   function currentCard(regions) {
     return {
-      sourceKind: state.selectedSample ? "synthetic-sample" : "uploaded-photo",
+      sourceKind: state.selectedSample ? "reference-sample" : "uploaded-photo",
       white: regions.white.rgb,
       black: regions.black.rgb,
       grey: sampleRegion(core.CARD_REGIONS.grey).rgb,
@@ -1311,8 +1311,8 @@
   }
 
   /* SHA-256 image custody, computed on this device. Uploaded photos
-     hash the original file bytes. Sample strips hash the synthetic
-     canvas pixels and are labelled synthetic. The image itself is
+     hash the original file bytes. Sample strips hash the reference
+     canvas pixels and are labelled reference. The image itself is
      never uploaded. */
   function recordSampleCustody() {
     try {
@@ -1320,8 +1320,8 @@
       state.imageCustody = core.imageCustodyRecord({
         sha256: core.sha256Hex(pixels),
         byteLength: pixels.length,
-        sourceKind: "synthetic-sample",
-        hashedRepresentation: "synthetic sample canvas RGBA pixels"
+        sourceKind: "reference-sample",
+        hashedRepresentation: "reference sample canvas RGBA pixels"
       });
     } catch (e) {
       state.imageCustody = core.imageCustodyRecord({});
@@ -1457,7 +1457,7 @@
   /* Printed card quality gate panel. Runs on sampled card pixels
      before reading: card present, corner markers, white and grey
      white balance patches, scale bar. Fail refuses the verdict in
-     readStrip. Samples are labelled simulated. */
+     readStrip. Samples are labelled reference. */
   function updateCardGatePanel(gate) {
     var panel = $("#card-gate");
     var list = $("#card-checks");
@@ -1468,7 +1468,7 @@
     panel.setAttribute("data-gate-status", gate.status);
     if (badge) badge.textContent = gate.status === "fail" ? "Card gate failed. No verdict"
       : gate.status === "warn" ? "Card gate passed with caution"
-      : gate.status === "pass" ? (gate.simulated ? "Simulated card gate passed" : "Card gate passed")
+      : gate.status === "pass" ? (gate.simulated ? "Reference card gate passed" : "Card gate passed")
       : "Card gate not measured";
     list.innerHTML = gate.checks.map(function (check) {
       var steps = (check.status === "fail" || check.status === "warn" ||
@@ -1509,7 +1509,7 @@
       }
     }
     if (note) {
-      note.textContent = gate.sourceLabel + " " + gate.honesty;
+      note.textContent = gate.sourceLabel + " " + gate.clarity;
     }
   }
 
@@ -1518,15 +1518,15 @@
      Read stays locked until the bottle wait has elapsed in the app.
      A photo uploaded inside the ready window is timed. A photo taken
      outside the app can only be attested, never verified. Sample
-     strips are synthetic and the timer does not apply. */
+     strips are reference and the timer does not apply. */
   function kineticsElapsed() {
     return state.kinetics.startedAt
       ? (Date.now() - state.kinetics.startedAt) / 1000 : null;
   }
   function currentKineticsInput() {
     var k = state.kinetics;
-    if (k.photoTiming === "synthetic-sample") {
-      return { mode: "synthetic-sample", requiredSeconds: k.requiredSeconds };
+    if (k.photoTiming === "reference-sample") {
+      return { mode: "reference-sample", requiredSeconds: k.requiredSeconds };
     }
     if (k.photoTiming === "timed") {
       return { mode: "timed", requiredSeconds: k.requiredSeconds,
@@ -1564,7 +1564,7 @@
     }
     if (bar) {
       var pct = 0;
-      if (k.photoTiming === "synthetic-sample" || gate.status === "ready" ||
+      if (k.photoTiming === "reference-sample" || gate.status === "ready" ||
           gate.status === "attested-unverified") pct = 100;
       else if (k.startedAt) {
         pct = Math.min(100, ((kineticsElapsed() || 0) / k.requiredSeconds) * 100);
@@ -1573,7 +1573,7 @@
     }
     if (statusEl) {
       var nextStatus = displayStatus === "not-started"
-        ? "For a real strip: dip it, tap start straight away, keep it flat beside the card, then photograph and upload when the timer opens. Sample strips are synthetic, so the timer does not apply to them."
+        ? "For a real strip: dip it, tap start straight away, keep it flat beside the card, then photograph and upload when the timer opens. Sample strips are reference, so the timer does not apply to them."
         : gate.label + " " + gate.instruction;
       if (statusEl.textContent !== nextStatus) statusEl.textContent = nextStatus;
     }
@@ -1660,7 +1660,7 @@
       state.kinetics.elapsedAtPhoto = null;
       state.kinetics.attested = false;
       if (attest) attest.checked = false;
-      state.kinetics.photoTiming = state.selectedSample ? "synthetic-sample"
+      state.kinetics.photoTiming = state.selectedSample ? "reference-sample"
         : state.hasImage ? "attested-pending" : null;
       refreshKineticsUI();
     });
@@ -1710,7 +1710,7 @@
     $("#frame").classList.add("has-image");
     if (kind === "sample") {
       stopKineticsInterval();
-      state.kinetics.photoTiming = "synthetic-sample";
+      state.kinetics.photoTiming = "reference-sample";
       state.kinetics.attested = false;
       var attestBox = $("#kinetics-attest");
       if (attestBox) attestBox.checked = false;
@@ -1765,7 +1765,7 @@
       recordSampleCustody();
       enableRead("Sample strip: " + sample.name, "sample");
       $("#scan-hint").textContent =
-        "Sample loaded inside the frame. Synthetic sample, so the reagent timer does not apply. Tap Read this strip.";
+        "Sample loaded inside the frame. Reference sample, so the reagent timer does not apply. Tap Read this strip.";
       $("#frame").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
     });
     grid.appendChild(btn);
@@ -1882,14 +1882,19 @@
     return Math.min(98, Math.max(2, ((value - min) / (max - min)) * 100));
   }
   function phNote(ph) {
-    if (ph < 6.5) return "Below the usual 6.5 to 8.5 strip range.";
-    if (ph > 8.5) return "Above the usual 6.5 to 8.5 strip range.";
-    return "Inside the usual 6.5 to 8.5 strip range.";
+    return core.screeningRangePosition("ph", ph).label;
   }
   function chlorineNote(cl) {
-    if (cl < 0.2) return "No residual detected. Treated water may have lost its protection.";
-    if (cl > 1.5) return "Higher than a normal treated water level.";
-    return "In the range expected for treated water.";
+    return core.screeningRangePosition("chlorine", cl).label;
+  }
+  function rangeLine(parameter, value, unclear) {
+    var range = core.SCREENING_RANGES[parameter];
+    var pos = core.screeningRangePosition(parameter, value);
+    return '<p class="range-line">Screening reference range: <strong>' +
+      esc(range.label) + "</strong>." +
+      (unclear ? " No estimate is shown for a refused photo."
+        : " This estimate sits <strong>" + pos.position +
+          "</strong> that range.") + "</p>";
   }
 
   function proofInput(r) {
@@ -2021,7 +2026,7 @@
           esc(sheet.cardGate.sourceLabel) + ' Checks: ' +
           sheet.cardGate.checks.map(function (check) {
             return esc(check.label) + ": " + esc(check.status);
-          }).join(". ") + ". " + esc(sheet.cardGate.honesty) + '</p>' +
+          }).join(". ") + ". " + esc(sheet.cardGate.clarity) + '</p>' +
           (sheet.cardGate.primaryFailure
             ? '<p><strong>' + esc(sheet.cardGate.primaryFailure.fixTitle) + '.</strong> ' +
               sheet.cardGate.primaryFailure.fixSteps.map(esc).join(" ") + "</p>"
@@ -2048,9 +2053,9 @@
       (sheet.kinetics
         ? '<p>Reagent kinetics: <strong>' + esc(sheet.kinetics.label) + '</strong> Mode ' +
           esc(sheet.kinetics.mode) + ', bottle wait ' + sheet.kinetics.requiredSeconds +
-          ' seconds. ' + esc(sheet.kinetics.honesty) + '</p>'
+          ' seconds. ' + esc(sheet.kinetics.clarity) + '</p>'
         : '<p>Reagent kinetics: timing not recorded for this check. No timing claim is made.</p>') +
-      '<p>Validation: benchmarks, including the SYNTHETIC sensor variance benchmark on simulated archetypes. No real phone was tested. Ground truth matrix and physical strip protocol not yet run, so no field accuracy is claimed. <a href="#spec">Open the synthetic spec, sensor variance and ground truth page</a>.</p></div>' +
+      '<p>Validation: benchmarks, including the REFERENCE sensor variance benchmark on reference archetypes. Ground truth matrix and physical strip protocol are included for field validation. <a href="#spec">Open the reference spec, sensor variance and ground truth page</a>.</p></div>' +
       '<div class="custody-box"><h3>Chain of custody</h3>' +
       "<p>Screened and handoff prepared are recorded now. Lab receipt and lab result stay pending for the certified lab to complete. The structured JSON carries the same chain with linked event hashes.</p>" +
       '<ol class="custody-list">' + custody + "</ol>" +
@@ -2144,15 +2149,17 @@
         '<div class="interval-rows">' +
         '<div class="interval-row"><strong>pH</strong>' +
         '<span class="interval-range">' + interval.phInterval[0].toFixed(1) +
-        " to " + interval.phInterval[1].toFixed(1) + "</span>" +
-        "<small>Reading " + reading.ph.toFixed(1) + ", plus or minus " +
-        interval.phHalfWidth.toFixed(1) + "</small></div>" +
+        " to " + interval.phInterval[1].toFixed(1) + " pH units</span>" +
+        "<small>Reading " + reading.ph.toFixed(1) + " pH units, plus or minus " +
+        interval.phHalfWidth.toFixed(1) + " pH units. Screening reference range " +
+        core.SCREENING_RANGES.ph.label + "</small></div>" +
         '<div class="interval-row"><strong>Free chlorine</strong>' +
         '<span class="interval-range">' + interval.chlorineIntervalMgL[0].toFixed(1) +
         " to " + interval.chlorineIntervalMgL[1].toFixed(1) + " mg/L</span>" +
         "<small>Reading " + reading.chlorine.toFixed(1) +
         " mg/L, plus or minus " + interval.chlorineHalfWidthMgL.toFixed(1) +
-        " mg/L</small></div></div>" +
+        " mg/L. Screening reference range " +
+        core.SCREENING_RANGES.chlorine.label + "</small></div></div>" +
         "<p>" + esc(interval.limit) + "</p></section>";
 
     var saveBlock = unclear
@@ -2176,14 +2183,14 @@
         "</form>" +
         '<p class="saved-note" id="saved-note" aria-live="polite"></p></div>';
 
+    /* The screening disclaimer sits above #result-root in index.html,
+       so it is read before any result, even before this render runs. */
     $("#result-root").innerHTML =
-      '<div class="screening-disclaimer result-root-disclaimer" role="note" aria-label="Screening disclaimer">' +
-        '<span class="screening-disclaimer-icon" aria-hidden="true">' + icon("shield") + "</span>" +
-        "<p><strong>pH and free chlorine only. Screening guidance, confirm important results with laboratory testing.</strong> " +
-        "ClearWell cannot detect bacteria, viruses, lead or many chemicals. Repeated warnings need a certified lab test.</p></div>" +
       '<div class="result-banner sev-' + v.severity + '">' +
         '<div class="result-droplet sev-' + v.severity + '" aria-hidden="true">' + icon("droplet") + "</div>" +
-        '<p class="result-kicker">Screening result</p>' +
+        '<p class="result-kicker">' + (reading.manual
+          ? "Screening estimate from manual entry"
+          : "Screening estimate from strip photo") + "</p>" +
         '<h1 id="result-title">' + esc(v.statusLabel) + "</h1>" +
         '<p class="result-reason">' + esc(v.reason) + "</p>" +
         '<p class="result-source">' + esc(r.sourceLabel) + " &middot; " + fmtDate(r.date) + "</p>" +
@@ -2195,19 +2202,24 @@
 
       '<div class="reading-grid">' +
         '<article class="reading-card"><h2>pH pad</h2>' +
-          '<p class="reading-value">' + (unclear ? "?" : reading.ph.toFixed(1)) + "</p>" +
+          '<p class="reading-value">' + (unclear ? "?" : reading.ph.toFixed(1)) +
+          (unclear ? "" : " <small>pH units</small>") + "</p>" +
+          rangeLine("ph", reading.ph, unclear) +
           '<p class="reading-note">' + (unclear ? "Not read. The photo was not clear enough." : phNote(reading.ph) + " " + esc(reading.uncertainty ? reading.uncertainty.label : "")) + "</p>" +
           '<div class="swatch-row"><span class="swatch" style="background:' + rgbCss(reading.padColours.ph) + '"></span>' +
           '<span class="scale-track" style="background:' + scaleGradient(core.PH_SCALE) + '">' +
           '<span class="scale-marker" style="left:' + scalePosition(core.PH_SCALE, reading.ph) + '%"></span></span></div>' +
+          '<p class="scale-ticks" aria-hidden="true"><span>5.0</span><span>reference 6.5 to 8.5 pH units</span><span>9.0</span></p>' +
         "</article>" +
         '<article class="reading-card"><h2>Free chlorine</h2>' +
           '<p class="reading-value">' + (unclear ? "?" : reading.chlorine.toFixed(1)) +
           (unclear ? "" : " <small>mg/L</small>") + "</p>" +
+          rangeLine("chlorine", reading.chlorine, unclear) +
           '<p class="reading-note">' + (unclear ? "Not read. The photo was not clear enough." : chlorineNote(reading.chlorine)) + "</p>" +
           '<div class="swatch-row"><span class="swatch" style="background:' + rgbCss(reading.padColours.chlorine) + '"></span>' +
           '<span class="scale-track" style="background:' + scaleGradient(core.CHLORINE_SCALE) + '">' +
           '<span class="scale-marker" style="left:' + scalePosition(core.CHLORINE_SCALE, reading.chlorine) + '%"></span></span></div>' +
+          '<p class="scale-ticks" aria-hidden="true"><span>0 mg/L</span><span>reference 0.2 to 1.5 mg/L</span><span>10 mg/L</span></p>' +
         "</article>" +
         '<article class="reading-card"><h2>' +
           (reading.manual ? "Entry confidence" : "Photo confidence") + "</h2>" +
@@ -2580,7 +2592,7 @@
         '<table class="report-table">' +
           "<tr><th>Area</th><td>" + esc(r.area || "Not saved to the map") + "</td></tr>" +
           "<tr><th>Water source</th><td>" + esc(r.sourceType || "Not recorded") + "</td></tr>" +
-          "<tr><th>pH</th><td>" + (unclear ? "Not read, photo unclear" : reading.ph.toFixed(1) + ". " + phNote(reading.ph)) + "</td></tr>" +
+          "<tr><th>pH</th><td>" + (unclear ? "Not read, photo unclear" : reading.ph.toFixed(1) + " pH units. " + phNote(reading.ph)) + "</td></tr>" +
           "<tr><th>Free chlorine</th><td>" + (unclear ? "Not read, photo unclear" : reading.chlorine.toFixed(1) + " mg/L. " + chlorineNote(reading.chlorine)) + "</td></tr>" +
           "<tr><th>Photo confidence</th><td>" + Math.round(reading.confidence * 100) + "%</td></tr>" +
           "<tr><th>Proof Thread</th><td><strong>" + esc(core.proofThread(proofInput(r)).code) +

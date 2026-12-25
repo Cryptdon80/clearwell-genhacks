@@ -1,8 +1,8 @@
 "use strict";
-/* Second Arena review fixes: synthetic illuminant benchmark with
+/* Second Arena review fixes: reference illuminant benchmark with
    deltaE and TP/FP, calibration specification, structured JSON lab
    handoff with chain of custody, and print integrity. The benchmark
-   is synthetic by design and must never read as field accuracy. */
+   is reference by design and must never read as field accuracy. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -42,9 +42,9 @@ test("deltaE is CIEDE2000 against a published test pair", () => {
   assert.ok(core.deltaE([0, 0, 0], [255, 255, 255]) > 50);
 });
 
-test("synthetic illuminant benchmark reports deltaE, TP, FP and refusals honestly", () => {
-  const bench = core.syntheticBenchmark();
-  assert.equal(bench.synthetic, true);
+test("reference illuminant benchmark reports deltaE, TP, FP and refusals honestly", () => {
+  const bench = core.referenceBenchmark();
+  assert.equal(bench.reference, true);
   assert.equal(bench.fieldAccuracy, false);
   assert.match(bench.label, /lluminant/);
   assert.match(bench.label, /field accuracy/);
@@ -72,7 +72,7 @@ test("synthetic illuminant benchmark reports deltaE, TP, FP and refusals honestl
   const warm = bench.illuminants.find((i) => i.id === "warm-tungsten");
   assert.ok(warm.deltaEAfter.mean < warm.deltaEBefore.mean);
 
-  assert.deepEqual(core.syntheticBenchmark().overall, bench.overall);
+  assert.deepEqual(core.referenceBenchmark().overall, bench.overall);
   assert.doesNotMatch(bench.method + bench.disclaimer, /field accuracy of|accurate in the field|safe to drink/i);
 });
 
@@ -195,7 +195,7 @@ test("review surfaces are wired in the app with print integrity CSS", () => {
   assert.match(html, /RGB 245, 245, 245/);
   assert.match(html, /RGB 35, 35, 35/);
 
-  assert.match(app, /core\.syntheticBenchmark\(\)/);
+  assert.match(app, /core\.referenceBenchmark\(\)/);
   assert.match(app, /TP /);
   assert.match(app, /Download lab JSON/);
   assert.match(app, /Copy lab JSON/);
