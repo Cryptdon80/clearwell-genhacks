@@ -1,0 +1,28 @@
+name: Deploy reviewfix2
+on:
+  push:
+    paths: ['clearwell-reviewfix2.zip']
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack review fix preserving Firebase
+        run: |
+          set -e
+          rm -rf /tmp/pkg && mkdir -p /tmp/pkg
+          unzip -q clearwell-reviewfix2.zip -d /tmp/pkg
+          rm -rf /tmp/pkg/__MACOSX
+          if [ "$(find /tmp/pkg -mindepth 1 -maxdepth 1 | wc -l)" = "1" ] && [ -d "$(find /tmp/pkg -mindepth 1 -maxdepth 1)" ]; then SRC="$(find /tmp/pkg -mindepth 1 -maxdepth 1)"; else SRC=/tmp/pkg; fi
+          echo "Source: $SRC"; find "$SRC" -maxdepth 2 -type f | head -100
+          rsync -a --exclude='.github/' --exclude='*.zip' --exclude='firebase-config.js' --exclude='auth.js' --exclude='screenshots/' "$SRC"/ ./
+          test -f firebase-config.js && grep -qi firebase firebase-config.js && echo 'Firebase config preserved'
+      - name: Commit deployed files
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A -- ':!*.zip'
+          git diff --cached --quiet || git commit -m 'Deploy ClearWell reviewfix2 2026-12-25 preserve Firebase'
+          git push
