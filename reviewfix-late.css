@@ -1,0 +1,29 @@
+/* Review fix late 2026-12-25: CTA and strip result above fold, caret removed, orb tidy */
+.typing-caret{display:none!important}
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.hero-strip-result{display:flex;align-items:center;gap:10px;background:#f2fbf6;border:1px solid #bfe6d2;border-radius:16px;padding:10px 14px;max-width:100%}
+.hero-strip-result strong{display:block;font-size:.95rem;color:#07332b}
+.hero-strip-result small{display:block;color:#3f655c;font-size:.8rem}
+.hero-strip-result a{font-weight:800;color:#047857;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.hsr-dot{width:12px;height:12px;border-radius:50%;background:#1d9d6c;flex:none;box-shadow:0 0 0 4px #d9f3e6}
+@media(max-width:640px){
+ .hero{padding-top:14px!important}
+ .hero-copy{display:flex;flex-direction:column}
+ .hero-pill{order:1;align-self:flex-start}
+ #home-title{order:2;font-size:2.3rem!important;line-height:1.06!important;margin:10px 0 8px!important}
+ .lede{order:3;font-size:15.5px!important;line-height:1.5!important;margin:0 0 12px!important}
+ .hero-actions{order:4;margin:0!important}
+ .hero-actions .btn-hero{flex:1 1 100%;justify-content:center}
+ .hero-strip-result{flex:1 1 100%}
+ .hero-secondary{order:5;margin:10px 0 0!important}
+ .screening-disclaimer{order:6;margin-top:14px!important;padding:12px 14px!important}
+ .google-auth-hero,.google-auth-status{order:7}
+ .water-slip{order:8;display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+ .water-slip span{background:#eefaf5;border:1px solid #cfeadd;border-radius:999px;padding:6px 10px;font-size:.82rem}
+ .hero-note{order:9}
+ .hero-proof{order:10;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px!important}
+ .hero-proof li{border:1px solid #dcefe5;border-radius:14px;padding:10px 12px!important;background:#fff}
+ .hero-visual{min-height:0!important;display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 14px!important;overflow:hidden}
+ .droplet{width:150px!important;height:150px!important;flex:none}
+ .hero-card{position:static!important;width:100%;max-width:320px;animation:none!important}
+}
