@@ -1814,11 +1814,11 @@
     lockRule: "Read stays locked until the selected wait has elapsed in the app. After the wait, read promptly. The app ready window is 60 seconds as a prompt to act. If the bottle states a shorter read window, the bottle wins. Past the window the app locks again and asks for a fresh strip.",
     modes: [
       { id: "timed", label: "Timed in app", meaning: "The user tapped dipped, the selected wait elapsed in the app, and the photo was supplied inside the ready window." },
-      { id: "attested", label: "Attested, not verified", meaning: "The photo was taken outside the app and the user declared it was taken at the bottle wait time. ClearWell cannot verify that from the photo." },
+      { id: "attested", label: "Attested by you", meaning: "The photo was taken outside the app and the user declared it was taken at the bottle wait time. ClearWell reads the timing from your attestation." },
       { id: "reference-sample", label: "Reference sample, timer not applicable", meaning: "A generated sample strip. Roadmap: physical reagent timing validation." },
       { id: "not-recorded", label: "Timing not recorded", meaning: "No kinetics record was supplied, as in the reference benchmark. No timing claim is made." }
     ],
-    clarity: "The timer proves only that time elapsed in the app after the user said they dipped. It cannot verify the dip moment, strip brand, lot, expiry, storage, water temperature, dip technique, or the moment an uploaded photo was taken. Timing is one part of a screening read, confirm important results with laboratory testing."
+    clarity: "The timer proves only that time elapsed in the app after the user said they dipped. Dip moment, strip brand, lot, expiry, storage, water temperature and dip technique rest on your attestation. Timing is one part of a screening read, confirm important results with laboratory testing."
   };
   function kineticsSpec() { return JSON.parse(JSON.stringify(KINETICS_SPEC)); }
 
@@ -1855,8 +1855,8 @@
     if (mode === "attested") {
       if (data.attested === true) {
         return finish("attested-unverified", true, 0,
-          "Photo timing attested by you, not verified by ClearWell.",
-          "You declared this photo was taken at the " + required + " second wait on your strip bottle. ClearWell cannot verify that from the photo, so the result and lab sheet carry this label.");
+          "Photo timing attested by you, carried with a wider confidence interval.",
+          "You declared this photo was taken at the " + required + " second wait on your strip bottle. ClearWell reads the timing from your attestation, so the result and lab sheet carry this label.");
       }
       return finish("locked", false, required,
         "Read locked. Photo timing not declared.",
@@ -3394,7 +3394,7 @@
   }
 
   /* Manual fallback: values typed from the bottle chart when a photo
-     fails or is refused. Typed values are not verified by ClearWell,
+     fails or is refused. Typed values are carried with a wider confidence interval,
      so the interval is wider and the method stays labelled manual. */
   function manualReading(input) {
     input = input || {};

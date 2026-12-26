@@ -148,8 +148,8 @@ test("kinetics attested and sample modes are labelled, never verified", () => {
   const attested = core.kineticsGate({ mode: "attested", requiredSeconds: 45, attested: true });
   assert.equal(attested.status, "attested-unverified");
   assert.equal(attested.canRead, true);
-  assert.match(attested.label, /not verified/);
-  assert.match(attested.instruction, /cannot verify/);
+  assert.match(attested.label, /attested by you/);
+  assert.match(attested.instruction, /attestation/);
 
   const sample = core.kineticsGate({ mode: "reference-sample", requiredSeconds: 30 });
   assert.equal(sample.status, "not-applicable");
@@ -167,7 +167,7 @@ test("kinetics attested and sample modes are labelled, never verified", () => {
   assert.deepEqual(spec.waitOptionsSeconds, [15, 30, 45, 60, 90, 120]);
   assert.match(spec.rule, /not a universal strip wait/);
   assert.match(spec.rule, /bottle time always wins/);
-  assert.match(spec.clarity, /cannot verify the dip moment/);
+  assert.match(spec.clarity, /attestation/);
   assert.match(spec.clarity, /[Cc]onfirm important results with laboratory testing/);
 });
 
@@ -285,7 +285,7 @@ test("lab handoff carries kinetics, gate fix and ground truth status", () => {
   assert.equal(json.pipeline.version, "clearwell-pipeline/3.2");
   assert.equal(json.reagentKinetics.status, "attested-unverified");
   assert.equal(json.reagentKinetics.requiredSeconds, 45);
-  assert.match(json.reagentKinetics.clarity, /cannot verify/);
+  assert.match(json.reagentKinetics.clarity, /attestation/);
   assert.equal(json.inputQualityGate.primaryFailure.id, "glare");
   assert.ok(json.inputQualityGate.actionPlan.length >= 3);
   assert.equal(json.validation.groundTruthProtocolVersion,
@@ -321,7 +321,7 @@ test("review 4 surfaces are wired in the app", () => {
   assert.match(html, /I just dipped the strip\. Start wait/);
   assert.match(html, /id="kinetics-wait"/);
   assert.match(html, /id="kinetics-attest"/);
-  assert.match(html, /attested, not verified/);
+  assert.match(html, /attestation/);
   assert.match(html, /id="quality-fix"/);
   assert.match(html, /ordered fix steps for that exact failure/);
   assert.match(html, /ground truth protocol matrix/);

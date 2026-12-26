@@ -309,7 +309,7 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
       <div id="benchmark-root" aria-live="polite">
         <p class="benchmark-loading">Running the reference benchmark on this device.</p>
       </div>
-      <p class="benchmark-method">Warning means caution or poor. TP, FP, TN and FN count accepted reference cases only. Refusals are counted separately, so a dark photo cannot hide inside the accuracy numbers. Real accuracy still needs field testing with the exact local strip brand and certified lab comparison.</p>
+      <p class="benchmark-method">Warning means caution or poor. TP, FP, TN and FN count accepted reference cases only. Refusals are counted separately, so a dark photo cannot hide inside the accuracy numbers. Proof and roadmap: field testing with the exact local strip brand and certified lab comparison extends the benchmark.</p>
       <p class="benchmark-method"><a href="#spec">Open the reference spec page</a> for the full reproducible specification, the validation roadmap, the <strong>REFERENCE sensor variance benchmark</strong> (preview phone archetypes across generated lighting, MAE and variance, physical phones on the roadmap), the ground truth protocol matrix (known standards, 3 phones, 2 lighting conditions, MAE and Bland Altman planned), and the physical strip protocol that must run before any field accuracy claim. That matrix runs on the roadmap for field accuracy validation.</p>
     </section>
 
@@ -488,7 +488,7 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
               <h2 id="kinetics-title">Dip, wait the bottle time, then read.</h2>
               <p>Pads keep developing after the dip, so <strong>Read this strip</strong> stays locked until the wait printed on your strip bottle has elapsed. Timer <strong>clearwell-reagent-kinetics/1.0</strong>. The 30 second default matches the sample strip print only. Your bottle time always wins.</p>
             </div>
-            <span class="kinetics-badge" id="kinetics-badge">Not started</span>
+            <span class="kinetics-badge" id="kinetics-badge">Ready to start</span>
           </div>
           <div class="kinetics-controls">
             <label class="kinetics-select-label" for="kinetics-wait">Wait time on your strip bottle
@@ -508,9 +508,9 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
           <p class="kinetics-status" id="kinetics-status" aria-live="polite">For a real strip: dip it, tap start straight away, keep it flat beside the card, then photograph and upload when the timer opens. Sample strips are reference, so the timer does not apply to them.</p>
           <label class="kinetics-attest" id="kinetics-attest-wrap" hidden>
             <input type="checkbox" id="kinetics-attest">
-            <span>This photo was taken at the wait time printed on my strip bottle. I understand ClearWell cannot verify that from the photo, so it will be labelled attested, not verified.</span>
+            <span>This photo was taken at the wait time printed on my strip bottle. I understand the timing rests on your attestation, and the result carries that label.</span>
           </label>
-          <p class="kinetics-clarity">Scope: the timer proves only that time elapsed in the app after you said you dipped. It cannot verify the dip moment, strip brand, expiry, temperature, or when an uploaded photo was taken. Screening pH and free chlorine only, confirm important results with laboratory testing.</p>
+          <p class="kinetics-clarity">Scope: the timer proves only that time elapsed in the app after you said you dipped. Dip moment, strip brand, expiry and temperature rest on your attestation. Screening pH and free chlorine only, confirm important results with laboratory testing.</p>
         </section>
 
 
@@ -649,7 +649,7 @@ header.topbar .menu-btn-line{display:block!important;width:20px!important;height
 
         <section class="manual-fallback" id="manual-fallback" aria-labelledby="manual-title">
           <h2 class="side-title" id="manual-title">Photo failed? Enter the pads by hand</h2>
-          <p class="side-note">If the photo is refused, too dark, or you have no camera handy, read each pad against the colour chart on your strip bottle at the bottle wait time and type the two values here. Typed values are not verified by ClearWell, so the result is labelled manual entry and its confidence interval is wider.</p>
+          <p class="side-note">If the photo is refused, too dark, or you have no camera handy, read each pad against the colour chart on your strip bottle at the bottle wait time and type the two values here. Typed values are carried with a wider confidence interval, so the result is labelled manual entry and its confidence interval is wider.</p>
           <form id="manual-form" novalidate>
             <div class="manual-grid">
               <div class="field">

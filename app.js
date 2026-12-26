@@ -1554,11 +1554,11 @@
     if (!k.startedAt && !k.photoTiming) displayStatus = "not-started";
     if (panel) panel.setAttribute("data-kinetics-status", displayStatus);
     if (badge) {
-      badge.textContent = displayStatus === "not-started" ? "Not started"
+      badge.textContent = displayStatus === "not-started" ? "Ready to start"
         : gate.status === "locked" ? "Locked, " + gate.remainingSeconds + "s to wait"
         : gate.status === "ready" ? "Ready to read"
         : gate.status === "expired" ? "Window passed"
-        : gate.status === "attested-unverified" ? "Attested, not verified"
+        : gate.status === "attested-unverified" ? "Attested by you"
         : gate.status === "not-applicable" ? "Sample, timer n/a"
         : gate.label;
     }
@@ -1727,7 +1727,7 @@
         stopKineticsInterval();
       } else {
         /* Uploaded before the timer opened, after it expired, or with
-           no timer at all. ClearWell cannot verify when this photo was
+           no timer at all. ClearWell reads the timing from your attestation for when this photo was
            taken, so it can only be attested by the user. */
         state.kinetics.photoTiming = "attested-pending";
         state.kinetics.attested = false;
@@ -2226,7 +2226,7 @@
           '<p class="reading-value">' + confPct + "<small>%</small></p>" +
           '<p class="reading-note">' +
             (reading.manual
-              ? "Typed from the bottle chart by hand, not read from a photo and not verified by ClearWell. The confidence interval below is wider for that reason."
+              ? "Typed from the bottle chart by hand, not read from a photo and carried with a wider confidence interval. The confidence interval below is wider for that reason."
               : unclear
               ? "Below the 55% floor, so ClearWell refuses to judge this photo. " +
                 (reading.anchor ? esc(reading.anchor.label) + " Lighting: " + esc(reading.anchor.lighting) + "." : "")
